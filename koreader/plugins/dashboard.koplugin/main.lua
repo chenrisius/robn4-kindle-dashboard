@@ -261,8 +261,13 @@ function Dashboard:init()
         self.settings:saveSetting("last_manifest_marine", legacy)
         self.settings:saveSetting("last_checked_marine",
                                   self.settings:readSetting("last_checked") or 0)
-        self.settings:delSetting("last_manifest")
-        self.settings:delSetting("last_checked")
+        -- saveSetting(key, nil) rather than delSetting(key): LuaSettings stores
+        -- straight into a table, so assigning nil removes the key in every
+        -- version. This runs at init on an existing install, where a missing
+        -- method would mean the plugin crashes on every start -- and that is
+        -- not something this repo can test before the Kindle sees it.
+        self.settings:saveSetting("last_manifest", nil)
+        self.settings:saveSetting("last_checked", nil)
         self.settings:flush()
     end
     self:onDispatcherRegisterActions()
