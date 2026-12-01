@@ -6,6 +6,8 @@
   "description": "Renders a 1072x1448 e-ink dashboard PNG for a jailbroken Kindle PW4 from the robn4-weather worker",
   "scripts": {
     "render": "node render.js",
+    "render:daily": "node render.js --target daily",
+    "render:all": "npm run render && npm run render:daily",
     "serve": "node tools/serve.mjs out",
     "luacheck": "node tools/luacheck.mjs koreader/plugins/dashboard.koplugin/main.lua koreader/plugins/dashboard.koplugin/_meta.lua",
     "fixtures": "node tools/make-test-fixtures.js",

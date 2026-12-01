@@ -51,6 +51,15 @@ local DEFAULTS = {
     base_url     = "https://chenrisius.github.io/robn4-kindle-dashboard",
     min_interval = 600,    -- never hit the network more often than this (s)
     stale_after  = 1800,   -- draw the staleness badge past this age (s)
+    view         = "marine",  -- which dashboard to show; see VIEWS below
+}
+
+-- The dashboards published side by side at base_url. Each has its own manifest,
+-- its own cache file and its own last-checked time, so switching between them
+-- never makes one look like the other is stale. Adding a third is one row.
+local VIEWS = {
+    { id = "marine", label = "Marine",   manifest = "dashboard.json", cache = "dashboard.png" },
+    { id = "daily",  label = "Daily",    manifest = "daily.json",     cache = "daily.png" },
 }
 
 -- ---------------------------------------------------------------- helpers --
@@ -116,6 +125,7 @@ local DashboardView = InputContainer:extend{
     image_h = nil,
     badge_text = nil,
     on_refresh = nil,
+    on_switch = nil,   -- hop to the other dashboard
     on_closed = nil,   -- lets the plugin forget a view the user dismissed
 }
 
@@ -210,9 +220,14 @@ function DashboardView:onCloseWidget()
 end
 
 function DashboardView:onTap(_, ges)
-    -- left third refreshes, anything else closes
-    if ges and ges.pos and ges.pos.x < self.dimen.w / 3 then
+    -- left third refreshes, right third switches dashboard, middle closes.
+    -- Thirds rather than halves because the two useful actions have to be
+    -- reachable without looking, and the middle is where a stray tap lands.
+    local x = ges and ges.pos and ges.pos.x
+    if x and x < self.dimen.w / 3 then
         if self.on_refresh then self.on_refresh() end
+    elseif x and x > self.dimen.w * 2 / 3 and self.on_switch then
+        self.on_switch()
     else
         UIManager:close(self)
     end
@@ -238,7 +253,18 @@ function Dashboard:init()
         lfs.mkdir(DataStorage:getDataDir() .. "/cache")
         lfs.mkdir(self.cache_dir)
     end
-    self.image_path = self.cache_dir .. "/dashboard.png"
+    -- Before there were two dashboards the manifest lived under one key. Move
+    -- it across once so an existing install does not re-download an image it
+    -- already has on disk; the cache file was already called dashboard.png.
+    local legacy = self.settings:readSetting("last_manifest")
+    if legacy ~= nil and self.settings:readSetting("last_manifest_marine") == nil then
+        self.settings:saveSetting("last_manifest_marine", legacy)
+        self.settings:saveSetting("last_checked_marine",
+                                  self.settings:readSetting("last_checked") or 0)
+        self.settings:delSetting("last_manifest")
+        self.settings:delSetting("last_checked")
+        self.settings:flush()
+    end
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
 end
@@ -249,16 +275,74 @@ function Dashboard:get(key)
     return v
 end
 
+-- NB: deliberately not called :view(). `self.view` is the on-screen widget.
+function Dashboard:viewIndex()
+    local id = self:get("view")
+    for i, v in ipairs(VIEWS) do
+        if v.id == id then return i end
+    end
+    return 1   -- a saved id we no longer publish must not brick the plugin
+end
+
+function Dashboard:currentView() return VIEWS[self:viewIndex()] end
+function Dashboard:imagePath()   return self.cache_dir .. "/" .. self:currentView().cache end
+function Dashboard:manifestKey() return "last_manifest_" .. self:currentView().id end
+function Dashboard:checkedKey()  return "last_checked_"  .. self:currentView().id end
+
+--- Hop to the next dashboard and paint it from cache immediately.
+function Dashboard:switchView()
+    local next_i = self:viewIndex() % #VIEWS + 1
+    self.settings:saveSetting("view", VIEWS[next_i].id)
+    self.settings:flush()
+    if self.view then
+        UIManager:close(self.view)
+        self.view = nil
+    end
+    self:show()
+end
+
 function Dashboard:onDispatcherRegisterActions()
     Dispatcher:registerAction("dashboard_show", {
         category = "none", event = "ShowDashboard",
         title = _("Show dashboard"), general = true,
     })
+    Dispatcher:registerAction("dashboard_switch", {
+        category = "none", event = "SwitchDashboard",
+        title = _("Switch dashboard"), general = true,
+    })
+end
+
+function Dashboard:onSwitchDashboard()
+    self:switchView()
+    return true
 end
 
 function Dashboard:onShowDashboard()
     self:show()
     return true
+end
+
+--- Radio list over VIEWS, so adding a dashboard adds its menu entry too.
+local function view_menu(plugin)
+    local items = {}
+    for i, v in ipairs(VIEWS) do
+        items[i] = {
+            text = v.label,
+            checked_func = function() return plugin:viewIndex() == i end,
+            radio = true,
+            keep_menu_open = false,
+            callback = function()
+                plugin.settings:saveSetting("view", v.id)
+                plugin.settings:flush()
+                if plugin.view then
+                    UIManager:close(plugin.view)
+                    plugin.view = nil
+                end
+                plugin:show()
+            end,
+        }
+    end
+    return items
 end
 
 function Dashboard:addToMainMenu(menu_items)
@@ -267,7 +351,9 @@ function Dashboard:addToMainMenu(menu_items)
         sorting_hint = "tools",
         sub_item_table = {
             {
-                text = _("Show dashboard"),
+                text_func = function()
+                    return _("Show dashboard") .. ": " .. self:currentView().label
+                end,
                 keep_menu_open = false,
                 callback = function() self:show() end,
             },
@@ -280,6 +366,11 @@ function Dashboard:addToMainMenu(menu_items)
                 text = _("Set dashboard URL"),
                 keep_menu_open = true,
                 callback = function(touchmenu_instance) self:editUrl(touchmenu_instance) end,
+            },
+            {
+                text = _("Which dashboard"),
+                separator = true,
+                sub_item_table = view_menu(self),
             },
         },
     }
@@ -311,7 +402,7 @@ end
 
 --- Read the cached manifest, if any.
 function Dashboard:cachedManifest()
-    return self.settings:readSetting("last_manifest")
+    return self.settings:readSetting(self:manifestKey())
 end
 
 --- Pull manifest, then the image only if it actually changed.
@@ -323,7 +414,7 @@ function Dashboard:fetch()
     end
 
     local body = {}
-    local ok, err = httpGet(joinUrl(base, "dashboard.json"), ltn12.sink.table(body))
+    local ok, err = httpGet(joinUrl(base, self:currentView().manifest), ltn12.sink.table(body))
     if not ok then
         logger.warn("dashboard: manifest fetch failed:", err)
         return false, err
@@ -336,10 +427,10 @@ function Dashboard:fetch()
     end
 
     local cached = self:cachedManifest()
-    if cached and cached.rendered_at == manifest.rendered_at and fileExists(self.image_path) then
+    if cached and cached.rendered_at == manifest.rendered_at and fileExists(self:imagePath()) then
         -- nothing new upstream: skip the image download entirely
         logger.dbg("dashboard: unchanged, skipping image download")
-        self.settings:saveSetting("last_checked", os.time())
+        self.settings:saveSetting(self:checkedKey(), os.time())
         self.settings:flush()
         return false, nil, manifest
     end
@@ -348,11 +439,11 @@ function Dashboard:fetch()
 
     -- Download to a temp path and only swap on success, so a failed or truncated
     -- transfer can never replace a good cached image.
-    local tmp = self.image_path .. ".part"
+    local tmp = self:imagePath() .. ".part"
     local fh = io.open(tmp, "wb")
     if not fh then return false, _("Could not open the cache file for writing.") end
 
-    local ok2, err2 = httpGet(joinUrl(base, manifest.image or "dashboard.png"), ltn12.sink.file(fh))
+    local ok2, err2 = httpGet(joinUrl(base, manifest.image or self:currentView().cache), ltn12.sink.file(fh))
     if not ok2 then
         os.remove(tmp)
         return false, err2
@@ -366,10 +457,10 @@ function Dashboard:fetch()
     -- Rename first: on POSIX that atomically replaces the old image. Only fall
     -- back to remove-then-rename if that fails, so a rename error can't leave
     -- us with no cached image at all.
-    local renamed = os.rename(tmp, self.image_path)
+    local renamed = os.rename(tmp, self:imagePath())
     if not renamed then
-        os.remove(self.image_path)
-        renamed = os.rename(tmp, self.image_path)
+        os.remove(self:imagePath())
+        renamed = os.rename(tmp, self:imagePath())
         if not renamed then
             os.remove(tmp)
             return false, _("Could not replace the cached image.")
@@ -377,8 +468,8 @@ function Dashboard:fetch()
     end
 
     logger.info("dashboard: image cached,", size, "bytes")
-    self.settings:saveSetting("last_manifest", manifest)
-    self.settings:saveSetting("last_checked", os.time())
+    self.settings:saveSetting(self:manifestKey(), manifest)
+    self.settings:saveSetting(self:checkedKey(), os.time())
     self.settings:flush()
     return true, nil, manifest
 end
@@ -394,18 +485,19 @@ function Dashboard:staleBadge()
 end
 
 function Dashboard:render()
-    if not fileExists(self.image_path) then return end
+    if not fileExists(self:imagePath()) then return end
     if self.view then
         UIManager:close(self.view)
         self.view = nil
     end
     local m = self:cachedManifest() or {}
     self.view = DashboardView:new{
-        image_path = self.image_path,
+        image_path = self:imagePath(),
         image_w = m.width,
         image_h = m.height,
         badge_text = self:staleBadge(),
         on_refresh = function() self:show(true) end,
+        on_switch = (#VIEWS > 1) and function() self:switchView() end or nil,
         on_closed = function() self.view = nil end,
     }
     UIManager:show(self.view)
@@ -414,13 +506,13 @@ end
 --- Show the dashboard. Cached image goes up immediately; the network is only
 --  touched if the cache is older than `min_interval`, or `force` is set.
 function Dashboard:show(force)
-    local had_cache = fileExists(self.image_path)
+    local had_cache = fileExists(self:imagePath())
     -- Only paint if nothing is on screen yet. Re-rendering an already-visible
     -- view costs a second full e-ink refresh for no visual change, which is the
     -- difference between a snappy refresh tap and two seconds of flashing.
     if had_cache and not self.view then self:render() end
 
-    local last = self.settings:readSetting("last_checked") or 0
+    local last = self.settings:readSetting(self:checkedKey()) or 0
     local fresh_enough = (os.time() - last) < self:get("min_interval")
     if had_cache and fresh_enough and not force then
         return

@@ -712,3 +712,118 @@ file it is about to display and refuse to draw a mismatch. That catches a
 truncated or wrong-file case. It would *not* have caught this one — the file on
 disk was always correct — which is the sharper point. The corruption was between
 the file and the screen, a span nothing was instrumented to observe.
+
+---
+
+## 21. A second dashboard, and the week it disagreed about
+
+The brief was a daily page: date, how much of the week and year is gone, a small
+calendar, the weather we already fetch, the next federal holiday, a habit
+checklist, a quote. Three layouts were drawn and rendered through the real
+pipeline — not mocked in a design tool, because the only honest preview of an
+e-ink page is a 16-grey PNG at 1072 × 1448. The almanac layout won: a masthead
+date, a two-column body with the day on the left and the sky on the right, then
+the habits full width.
+
+### What was already there
+
+Nothing new had to be fetched. Every weather item on the list was already in the
+ROBN4 payload and simply unused by the marine dashboard: `air.humidity_pct`,
+`pressure.inHg` and `.trend`, `aqi.current` and `.band`, `sun.sunrise_local` and
+`.sunset_local`, the whole `moon` block including `next_full_local`, and
+`hourly.periods` — 25 hours of conditions and temperatures that the marine page
+never shows. The second dashboard is almost entirely a second *view* of data the
+first one already pays for.
+
+Federal holidays are computed, not fetched. The rules are arithmetic — fixed
+dates plus nth-weekday-of-month — and 5 U.S.C. 6103's observance shift (Saturday
+→ the Friday before, Sunday → the Monday after) is four lines. A network call
+here would have added a failure mode to replace a calculation that cannot fail.
+
+### One renderer, two targets
+
+The temptation was `render-daily.js`. Everything below the view model — finding
+Chrome, the `data-render` guard, the canvas-size check, the 16-grey reduction
+with dithering off, the manifest — is failure handling that took §13, §16 and
+§20 to get right. A copy would have been a second place to forget to fix. So
+`render.js` grew a `TARGETS` table holding only what genuinely differs: the
+template, the derive function, the output name, the fail-closed guard, and the
+one-line summary.
+
+The guards had to differ. The marine dashboard is worthless without water, so it
+refuses when air, wind and tide are all empty. The daily dashboard's left column
+is computed locally and *cannot* fail, so refusing on a weather outage would
+throw away a page that is still three-quarters useful; it refuses only when there
+is neither a temperature nor an hourly forecast, and degrades everything else to
+labelled gaps. Same policy, different vital signs.
+
+### The coupling that is deliberate
+
+Both dashboards must render or neither is published. That is not conservatism,
+it is a property of §19's publishing model: the workflow force-pushes `out/` as a
+fresh orphan commit, so a file missing from `out/` is **deleted** from
+`gh-pages`. A failed daily render would not leave a stale daily dashboard — it
+would leave a 404, and a device showing nothing at all. Failing the job keeps the
+previous commit, with both dashboards, live and intact.
+
+The cost is real and worth stating: a bug in the daily renderer stops the marine
+one updating too. That is the right trade while they share one payload and one
+publish. It is the first thing to revisit if they ever diverge.
+
+### The week they disagreed about
+
+The daily dashboard shipped its own week number, and the first side-by-side
+render showed the marine page saying **Week 49** and the daily page saying
+**Week 48** on the same device, on the same day.
+
+The marine dashboard had always used ISO-8601. The daily one had deliberately
+not, because ISO is wrong for a panel that prints a week number next to a date:
+under ISO, 1 January 2027 falls in 2026-W53, so the page would have read
+"Week 53 · 52.0 weeks left in 2027" on New Year's Day. The question a
+year-progress bar answers is *how much of the year is left*, and the answer on
+1 January is *all of it*.
+
+So the bug was not that the daily dashboard chose wrong. It was that the choice
+had been made twice. ISO was not a deliberate decision on the marine page either
+— it was the obvious thing to reach for, and it carried the same New Year's wart
+unnoticed for the whole life of the project, because nobody had looked at the
+dashboard on 1 January.
+
+`weekOfYear` and `weeksOfYear` now live in `derive.js` and both dashboards import
+them. Weeks are counted from 1 January: a partial week at each end, monotonic,
+which is what a progress bar needs. The visible effect is that the marine
+dashboard's week number is now sometimes one lower than it used to be. That is a
+change to a working page that nobody asked for, and it is still correct to make
+it — two dashboards on one device that disagree about what week it is are worse
+than either answer alone.
+
+**The lesson is the one §20 taught in a different key.** There, a guarantee
+computed from metadata could not see a fault in the payload. Here, a fact
+computed twice was free to come out two ways. A second implementation of
+something is not duplication to be cleaned up later; it is a disagreement
+waiting for a date when the two copies happen to differ.
+
+### Boxes that are only boxes
+
+The habit checklist is printed, not interactive. The dashboard is a static PNG
+rendered in a GitHub runner every fifteen minutes; it has no idea what has been
+done. Three options were weighed: tap zones plus a state file on the device, a
+write path to the server so ticks are baked into the render, or printed boxes
+ticked mentally.
+
+The third was chosen, by the person who has to use it. It is also the only one
+that costs nothing: no plugin state, no new auth surface on a device that so far
+only issues GETs, and the render stays a pure function of the payload and the
+clock. The boxes are 26 px with a 3 px rule — sized to be read at arm's length
+rather than tapped.
+
+### What the pressure said
+
+The first live render — as opposed to fixture render — printed the pressure
+trend as `rising_r…`. The worker says `rising_rapidly`, and the cell ellipsised
+exactly the half of the word that carries the meaning. Fixtures had hidden it
+because the saved payload happened to say `falling`.
+
+It is a one-line fix and a standing reminder: a fixture is a photograph of one
+moment upstream, and the fields it happens to contain are not the fields the
+field contains.

@@ -11,7 +11,7 @@ const EM = '—';
 
 /* ---------- timezone helpers (no dependencies) ---------- */
 
-function tzParts(date, tz = TZ) {
+export function tzParts(date, tz = TZ) {
   const dtf = new Intl.DateTimeFormat('en-US', {
     timeZone: tz, hour12: false,
     year: 'numeric', month: '2-digit', day: '2-digit',
@@ -35,6 +35,21 @@ function fromLocal(y, mo, d, h, mi, tz = TZ) {
 }
 
 const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+
+/* Weeks are counted within the calendar year, NOT ISO-8601, and both
+ * dashboards import these so they can never disagree about what week it is.
+ *
+ * This used to be ISO here. ISO is the better standard and the wrong one for a
+ * panel that shows a date next to a week number: under ISO, 1 Jan 2027 falls in
+ * 2026-W53, so the dashboard would have read "Week 53 ... 52.0 weeks left in
+ * 2027" on New Year's Day. Counting from Jan 1 costs a partial week at each end
+ * and is monotonic, which is what a year-progress strip needs.
+ *
+ * The visible effect is that the week number is now sometimes one lower than
+ * the ISO one it replaced.
+ */
+export const weekOfYear  = (dayOfYear) => Math.ceil(dayOfYear / 7);
+export const weeksOfYear = (daysInYear) => Math.ceil(daysInYear / 7);
 
 /** Parse the worker's "Nov 11, 6:39 AM" local strings. Year is inferred from `ref`. */
 export function parseLocal(str, ref = new Date(), tz = TZ) {
@@ -104,12 +119,7 @@ export function derive(d, now = new Date()) {
   const dayOfYear = Math.round((todayUTC - startOfYear) / 864e5) + 1;
   const daysInYear = ((P.y % 4 === 0 && P.y % 100 !== 0) || P.y % 400 === 0) ? 366 : 365;
   const daysLeft = daysInYear - dayOfYear;
-  // ISO-8601 week number
-  const dt = new Date(todayUTC);
-  const dow = (dt.getUTCDay() + 6) % 7;            // Mon = 0
-  dt.setUTCDate(dt.getUTCDate() - dow + 3);        // Thursday of this week
-  const isoYearStart = Date.UTC(dt.getUTCFullYear(), 0, 4);
-  const isoWeek = 1 + Math.round(((dt - isoYearStart) / 864e5 - 3 + ((new Date(isoYearStart).getUTCDay() + 6) % 7)) / 7);
+  const weekNo = weekOfYear(dayOfYear);
 
   const fmt = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(now);
   out.meta = {
@@ -117,14 +127,14 @@ export function derive(d, now = new Date()) {
     dateFull: `${P.d} ${fmt({ month: 'long' })} ${P.y}`,
     // carries the full year-progress text, so the 52-week tick strip can be
     // dropped for the wind forecast without losing any actual information
-    metaLine: `Week ${isoWeek} · Day ${dayOfYear} · ${daysLeft} days / ` +
+    metaLine: `Week ${weekNo} · Day ${dayOfYear} · ${daysLeft} days / ` +
               `${(daysLeft / 7).toFixed(1)} weeks left in ${P.y}`,
     clock:    hm(now),
     updated:  `updated ${hm(when(d, 'updated', now) || new Date(d?.updated ?? now))}`
   };
   out.year = {
     label: `${daysLeft} days left · ${Math.round(dayOfYear / daysInYear * 100)}%`,
-    week: Math.min(isoWeek, 52), total: 52
+    week: Math.min(weekNo, 52), total: 52
   };
 
   /* --- station + feed freshness --- */

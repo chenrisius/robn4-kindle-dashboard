@@ -1,11 +1,19 @@
 # ROBN4 Kindle Dashboard
 
-Renders a 1072 × 1448 grayscale PNG for a jailbroken Kindle Paperwhite 10 (KOReader)
-from the `robn4-weather` worker. See [DESIGN.md](DESIGN.md) for the why.
+Renders 1072 × 1448 grayscale PNGs for a jailbroken Kindle Paperwhite 10
+(KOReader) from the `robn4-weather` worker. See [DESIGN.md](DESIGN.md) for the why.
+
+**Two dashboards**, published side by side from one payload and one workflow:
+
+| Target | Output | What it is |
+|---|---|---|
+| `marine` (default) | `dashboard.png` | New York Harbour: conditions, wind, tide, marine forecast |
+| `daily` | `daily.png` | the day: date, calendar, year progress, weather, holiday, habits |
 
 ```bash
 npm install
 node render.js                       # fetch live -> out/dashboard.png
+node render.js --target daily        # -> out/daily.png
 node render.js --fixture f.json      # render offline from a saved payload
 node render.js --save-fixture f.json # stash the live payload
 node render.js --out path.png        # choose output
@@ -18,18 +26,28 @@ Override the upstream with `ROBN4_URL`.
 ## Layout
 
 ```
-render.js            pipeline: fetch -> derive -> inject -> chrome -> sharp
-src/derive.js        worker JSON -> view model (all the arithmetic + degradation)
-src/template.html    the design; reads window.__DATA__, renders itself
-src/fonts/           self-hosted Inter + Literata woff2
-fixtures/            live.json plus synthetic failure states
-tools/               fixture generator
-out/                 rendered PNGs (gitignored)
+render.js                pipeline: fetch -> derive -> inject -> chrome -> sharp
+                         one copy of the guards; TARGETS holds what differs
+src/derive.js            worker JSON -> marine view model (arithmetic + degradation)
+src/daily-derive.js      the same payload + the calendar -> daily view model
+src/template.html        the marine design; reads window.__DATA__, renders itself
+src/daily-template.html  the daily design, same vocabulary
+src/daily.config.json    habits and quotes — content, edit freely
+src/fonts/               self-hosted Inter + Literata woff2
+web/index.html           the public viewer; tabs between the two
+fixtures/                live.json plus synthetic failure states
+tools/                   fixture generator
+out/                     rendered PNGs (gitignored)
 ```
 
-The template is the single source of truth for the design and runs standalone in a
+Each template is the single source of truth for its design and runs standalone in a
 browser (it renders an all-`—` page with no data injected). `render.js` only
 substitutes the `window.__DATA__ = null;` line.
+
+**Week numbers come from `weekOfYear` in `derive.js`, which both dashboards
+import.** They are counted from 1 January, not ISO-8601 — see DESIGN.md §21 for
+why, and do not reintroduce a second local copy, or the two dashboards will
+start disagreeing about what week it is.
 
 ## Testing failure states
 
@@ -40,13 +58,19 @@ node render.js --fixture fixtures/test-alert.json    --out out/test-alert.png
 node render.js --fixture fixtures/test-empty.json    --out out/test-empty.png
 ```
 
+Every fixture works against `--target daily` too, and should be checked both ways.
+
 - **degraded** — half the upstream sections `available:false`
 - **alert** — active small craft advisory, stale feed, near-gale wind, waning moon
 - **empty** — worker answers but says almost nothing
 
 Two guards, both exit non-zero and leave the previous PNG untouched:
 
-- **No vital data** — air, wind *and* tide all empty.
+- **No vital data** — per target, because the two dashboards are about different
+  things. Marine refuses when air, wind *and* tide are all empty. Daily refuses
+  when there is neither a temperature nor an hourly forecast; its calendar half
+  is computed locally and cannot fail, so a weather outage degrades to labelled
+  gaps rather than killing a page that is still three-quarters useful.
 - **Template script threw** — the page sets `data-render="ok"` when its script
   completes; `render.js` reads that back via `--dump-dom` and refuses to publish
   without it. Catches the half-populated page that would otherwise screenshot
@@ -85,8 +109,15 @@ needed to prove the device half works.
 | Gesture | Effect |
 |---|---|
 | Tap left third | Refresh now |
-| Tap anywhere else | Close |
+| Tap right third | Switch dashboard (marine ⇄ daily) |
+| Tap middle third | Close |
 | Back | Close |
+
+**Tools → ROBN4 Dashboard → Which dashboard** picks one directly, and
+*Show dashboard* names whichever is current. Each dashboard keeps its own cache
+file, its own manifest and its own last-checked time, so switching to the other
+one never makes it look stale when it isn't. There is also a *Switch dashboard*
+action in the Gesture Manager.
 
 The cached image is shown **immediately** on open, then the network is touched
 only if the cache is older than `min_interval` (default 600 s). The manifest
@@ -193,9 +224,18 @@ Published files:
 
 | | |
 |---|---|
-| `index.html` | viewer page — the dashboard plus render age and status |
-| `dashboard.json` | ~215 B manifest the device polls |
+| `index.html` | viewer page — tabs between both dashboards, with render age and status |
+| `dashboard.json` | ~215 B manifest the device polls for the marine dashboard |
 | `dashboard.png` | 1072×1448, 16-grey, ~70 KB |
+| `daily.json` | ~210 B manifest for the daily dashboard |
+| `daily.png` | 1072×1448, 16-grey, ~50 KB |
+
+**Both dashboards must render or neither is published.** The publish step
+force-pushes `out/` as a fresh orphan commit, so a file missing from `out/` is
+*deleted* from `gh-pages` — a failed daily render would leave a 404 rather than
+a stale dashboard. Failing the job instead keeps the previous commit, with both
+dashboards, intact. The cost is that a bug in one renderer stops the other
+updating; `render.yml` records why that is the right trade for now.
 
 **Why the clock is on Cloudflare.** The first deployment relied on GitHub's own
 `schedule` event, which delivered **1 of ~46 slots over 11.6 hours** — a 2%

@@ -1,11 +1,18 @@
 #!/usr/bin/env node
-/* Renders the ROBN4 Kindle dashboard to a 1072x1448 grayscale PNG.
+/* Renders a Kindle dashboard to a 1072x1448 grayscale PNG.
  *
  *   node render.js                        fetch live, write out/dashboard.png
+ *   node render.js --target daily         the daily dashboard -> out/daily.png
  *   node render.js --fixture f.json       render from a saved payload (offline)
  *   node render.js --out path.png         choose the output path
  *   node render.js --keep-html            leave the populated HTML for debugging
  *   node render.js --save-fixture f.json  stash the live payload for later
+ *
+ * Two dashboards share this file on purpose. Everything below the view model
+ * -- the Chrome invocation, the data-render guard, the canvas-size check, the
+ * 16-grey reduction, the manifest -- is failure-handling that took real
+ * incidents to get right. A second copy would be a second thing to forget to
+ * fix. Only the parts that genuinely differ live in TARGETS.
  *
  * Failure policy: if anything upstream breaks we exit non-zero WITHOUT touching
  * the existing PNG. A stale dashboard that says so beats a blank or broken one.
@@ -16,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { derive } from './src/derive.js';
+import { deriveDaily } from './src/daily-derive.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, 'src');
@@ -23,11 +31,49 @@ const WIDTH = 1072, HEIGHT = 1448;
 const DEFAULT_SOURCE = 'https://robn4-dashboard.chenrisius.workers.dev';
 const DATA_SOURCE = process.env.ROBN4_URL || 'https://robn4-weather.chenrisius.workers.dev/';
 
+/* ---------- targets ----------
+ * `vital` is the fail-closed guard: it returns the handful of values without
+ * which the page would be a frame full of dashes. Each dashboard has its own,
+ * because they are about different things -- the marine one is worthless
+ * without water, the daily one is worthless without weather, and its calendar
+ * half is computed locally and cannot fail at all.
+ */
+const TARGETS = {
+  marine: {
+    file: 'dashboard.png',
+    template: 'template.html',
+    build: (payload) => derive(payload, new Date()),
+    vital: (v) => [v.air?.temp, v.wind?.kt, v.tide?.level],
+    vitalNote: 'air/wind/tide all empty',
+    summary: (v) => `${v.air.temp}F ${v.wind.kt}kt tide ${v.tide.level}ft`,
+    line: (v) => `${v.meta.weekday} ${v.meta.dateFull} ${v.meta.clock} · ` +
+                 `${v.air.temp}°F · ${v.wind.kt} kt · tide ${v.tide.level} ft · ${v.station.chip}`,
+  },
+  daily: {
+    file: 'daily.png',
+    template: 'daily-template.html',
+    build: (payload) => deriveDaily(payload, new Date(),
+      JSON.parse(readFileSync(join(SRC, 'daily.config.json'), 'utf8'))),
+    vital: (v) => [v.wx?.temp, v.fc?.length ? 'fc' : null],
+    vitalNote: 'no temperature and no hourly forecast',
+    summary: (v) => `${v.meta.weekday} ${v.wx.temp}F ${v.habits.length} habits`,
+    line: (v) => `${v.meta.weekday} ${v.meta.dateFull} · day ${v.meta.doy}/${v.meta.daysInYear} · ` +
+                 `week ${v.meta.isoWeek}/${v.meta.weeksInYear} · ${v.wx.temp}°F · ` +
+                 `${v.holiday ? v.holiday.name + ' ' + v.holiday.away : 'no holiday'}`,
+  },
+};
+
 /* ---------- args ---------- */
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(name);
 const opt  = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i+1] ? argv[i+1] : dflt; };
-const OUT = resolve(opt('--out', join(HERE, 'out', 'dashboard.png')));
+const TARGET_NAME = opt('--target', 'marine');
+const TARGET = TARGETS[TARGET_NAME];
+if (!TARGET) {
+  console.error(`RENDER FAILED: unknown --target "${TARGET_NAME}" (have: ${Object.keys(TARGETS).join(', ')})`);
+  process.exit(1);
+}
+const OUT = resolve(opt('--out', join(HERE, 'out', TARGET.file)));
 
 /* ---------- chrome ---------- */
 function findChrome() {
@@ -64,13 +110,14 @@ async function loadPayload() {
 async function main() {
   const t0 = Date.now();
   const payload = await loadPayload();
-  const view = derive(payload, new Date());
+  const view = TARGET.build(payload);
 
   // Sanity: refuse to publish a page whose headline data is all missing.
-  const vital = [view.air?.temp, view.wind?.kt, view.tide?.level].filter(v => v && v !== '—');
-  if (vital.length === 0) throw new Error('no vital data derived (air/wind/tide all empty) — refusing to render');
+  const vital = TARGET.vital(view).filter(v => v && v !== '—');
+  if (vital.length === 0)
+    throw new Error(`no vital data derived (${TARGET.vitalNote}) — refusing to render`);
 
-  const template = readFileSync(join(SRC, 'template.html'), 'utf8');
+  const template = readFileSync(join(SRC, TARGET.template), 'utf8');
   const marker = 'window.__DATA__ = null;';
   if (!template.includes(marker)) throw new Error('template is missing the __DATA__ injection marker');
   const html = template
@@ -143,7 +190,7 @@ async function main() {
     image: OUT.split('/').pop(),
     worker_version: payload?.version ?? null,
     feed_level: payload?.feed_status?.level ?? null,
-    summary: `${view.air.temp}F ${view.wind.kt}kt tide ${view.tide.level}ft`,
+    summary: TARGET.summary(view),
   };
   const manifestPath = OUT.replace(/\.png$/, '') + '.json';
   writeFileSync(manifestPath, JSON.stringify(manifest));
@@ -154,12 +201,11 @@ async function main() {
   const viewer = join(HERE, 'web', 'index.html');
   if (existsSync(viewer)) copyFileSync(viewer, join(dirname(OUT), 'index.html'));
 
-  console.log(`rendered: ${OUT}`);
+  console.log(`rendered: ${OUT} (${TARGET_NAME})`);
   console.log(`  manifest: ${manifestPath} (${statSync(manifestPath).size} B)`);
   console.log(`  ${WIDTH}x${HEIGHT} · ${(rgbBytes/1024).toFixed(0)} KB rgb -> ${(outBytes/1024).toFixed(0)} KB gray16 ` +
               `(-${Math.round((1 - outBytes/rgbBytes) * 100)}%)`);
-  console.log(`  ${view.meta.weekday} ${view.meta.dateFull} ${view.meta.clock} · ` +
-              `${view.air.temp}°F · ${view.wind.kt} kt · tide ${view.tide.level} ft · ${view.station.chip}`);
+  console.log(`  ${TARGET.line(view)}`);
   console.log(`  ${Date.now() - t0} ms`);
 }
 

@@ -28,6 +28,11 @@
   .pill{border:1px solid var(--line);background:var(--panel);
         border-radius:999px;padding:5px 12px;white-space:nowrap}
   .pill b{color:var(--text);font-weight:600}
+  .tabs{width:100%;max-width:620px;display:flex;gap:8px}
+  .tabs button{flex:1;font:inherit;font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:9px 12px;cursor:pointer}
+  .tabs button[aria-selected="true"]{color:var(--text);border-color:#3d4654;background:#1d232c}
   .dot{display:inline-block;width:7px;height:7px;border-radius:50%;
        margin-right:7px;vertical-align:middle;background:var(--dim)}
   .fresh .dot{background:var(--ok)} .aging .dot{background:var(--warn)} .stale .dot{background:var(--bad)}
@@ -45,7 +50,9 @@
     <div class="meta" id="meta">loading…</div>
   </header>
 
-  <div class="shot"><img id="shot" alt="Kindle dashboard: New York Harbour conditions, tides, sun and moon"></div>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="shot"><img id="shot" alt="Kindle dashboard"></div>
 
   <div class="bar" id="bar"></div>
 
@@ -56,7 +63,9 @@
     1072&times;1448, 16 grey levels.
     <br>
     Raw: <a href="dashboard.png">dashboard.png</a> &middot;
-    <a href="dashboard.json">dashboard.json</a>
+    <a href="dashboard.json">dashboard.json</a> &middot;
+    <a href="daily.png">daily.png</a> &middot;
+    <a href="daily.json">daily.json</a>
   </footer>
 
 <script>
@@ -69,13 +78,33 @@ function ago(sec){
   return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2,'0') + 'm ago';
 }
 
+// The two dashboards published side by side. Mirrors VIEWS in the KOReader
+// plugin and TARGETS in render.js; all three have to agree on these names.
+const VIEWS = [
+  { id:'marine', label:'Marine', manifest:'dashboard.json', image:'dashboard.png',
+    alt:'Kindle dashboard: New York Harbour conditions, tides, sun and moon' },
+  { id:'daily',  label:'Daily',  manifest:'daily.json',     image:'daily.png',
+    alt:'Kindle dashboard: date, calendar, weather, habits' },
+];
+let current = (location.hash.replace('#','') || 'marine');
+if (!VIEWS.some(v => v.id === current)) current = 'marine';
+
+function drawTabs(){
+  $('tabs').innerHTML = VIEWS.map(v =>
+    `<button data-id="${v.id}" aria-selected="${v.id === current}">${v.label}</button>`).join('');
+  for (const b of $('tabs').children)
+    b.onclick = () => { current = b.dataset.id; location.hash = current; drawTabs(); load(); };
+}
+
 async function load(){
   // cache-bust: Pages serves max-age=600, which would otherwise pin this page
   // to a manifest up to ten minutes behind the newest render
   const bust = '?t=' + Date.now();
+  const view = VIEWS.find(v => v.id === current);
   try {
-    const m = await (await fetch('dashboard.json' + bust, {cache:'no-store'})).json();
-    $('shot').src = (m.image || 'dashboard.png') + bust;
+    const m = await (await fetch(view.manifest + bust, {cache:'no-store'})).json();
+    $('shot').src = (m.image || view.image) + bust;
+    $('shot').alt = view.alt;
 
     const age = Math.max(0, Math.round(Date.now()/1000 - m.rendered_at));
     const state = age < 1800 ? 'fresh' : (age < 5400 ? 'aging' : 'stale');
@@ -93,6 +122,7 @@ async function load(){
     $('bar').innerHTML = `<span class="pill stale"><span class="dot"></span>${e}</span>`;
   }
 }
+drawTabs();
 load();
 setInterval(load, 60000);
 </script>

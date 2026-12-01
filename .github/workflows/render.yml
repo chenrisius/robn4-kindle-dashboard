@@ -57,17 +57,32 @@ jobs:
       # If the worker is unreachable render.js exits non-zero and this job fails,
       # which leaves the PREVIOUS Pages deployment live. A stale dashboard that
       # says it is stale beats replacing it with a broken one.
+      #
+      # BOTH dashboards must render or neither is published, and that coupling
+      # is deliberate. The publish step force-pushes out/ as a fresh orphan
+      # commit, so a file that is missing from out/ is deleted from gh-pages --
+      # a failed daily render would not leave a stale daily dashboard, it would
+      # leave a 404 and a device showing nothing. Failing the job instead keeps
+      # the previous commit, with both dashboards, live and intact.
+      #
+      # The cost is real: a bug in the daily renderer stops the marine one
+      # updating too. That is the right trade while they share one payload and
+      # one publish, but it is the first thing to revisit if they diverge.
       - name: Render
-        run: node render.js
+        run: |
+          node render.js
+          node render.js --target daily
 
       - name: Summarise
         run: |
           ls -la out/
           echo '### Rendered' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          cat out/dashboard.json >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          for m in out/dashboard.json out/daily.json; do
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat "$m" >> "$GITHUB_STEP_SUMMARY"
+            echo '' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
 
       # PUBLISH. Pages serves the gh-pages branch directly (Settings > Pages,
       # source = gh-pages), so publishing is a git push and nothing else.
