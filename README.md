@@ -121,9 +121,23 @@ action in the Gesture Manager.
 
 The cached image is shown **immediately** on open, then the network is touched
 only if the cache is older than `min_interval` (default 600 s). The manifest
-(~200 B) is fetched first and the 70 KB image is downloaded only when
-`rendered_at` has actually moved — so an unchanged dashboard costs almost
-nothing. Wifi is dropped as soon as the transfer resolves, success or failure.
+(~285 B) is fetched first and the image is downloaded only when its **`sha256`
+has changed** — so an unchanged dashboard costs almost nothing. Wifi is dropped
+as soon as the transfer resolves, success or failure.
+
+`rendered_at` is the wrong test and is kept only as a fallback for a manifest
+published before `sha256` existed. It moves every 15 minutes whether or not a
+pixel did, and the daily dashboard carries no clock — its view model is a pure
+function of the payload and the calendar date — so overnight it renders
+byte-identical for hours. Comparing render times there spent ~48 KB of wifi per
+check to redraw an image already on screen.
+
+When the download is skipped the **new** manifest is still stored, so the
+staleness badge reports the latest render rather than the last one that happened
+to differ. A render that reproduces the same pixels has confirmed them. Because
+that removes the only signal a frozen upstream would have given, the daily
+dashboard also prints an inverted `FEED 52M OLD` chip whenever the worker says
+its feed is not fresh — the marine dashboard has always had one.
 
 If the image is older than `stale_after` (default 1800 s), a `STALE — 47m old`
 badge is drawn over the footer. The clock in the PNG is from render time, so
@@ -225,9 +239,9 @@ Published files:
 | | |
 |---|---|
 | `index.html` | viewer page — tabs between both dashboards, with render age and status |
-| `dashboard.json` | ~215 B manifest the device polls for the marine dashboard |
+| `dashboard.json` | ~290 B manifest the device polls for the marine dashboard |
 | `dashboard.png` | 1072×1448, 16-grey, ~70 KB |
-| `daily.json` | ~210 B manifest for the daily dashboard |
+| `daily.json` | ~280 B manifest for the daily dashboard |
 | `daily.png` | 1072×1448, 16-grey, ~50 KB |
 
 **Both dashboards must render or neither is published.** The publish step

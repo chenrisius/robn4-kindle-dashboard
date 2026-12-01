@@ -149,6 +149,7 @@ export function deriveDaily(d, now = new Date(), config = {}) {
   const dowIndex = (dayOf(today) + 6) % 7;             // Mon = 0
 
   const air = d?.air, pr = d?.pressure, aq = d?.aqi, sun = d?.sun, moon = d?.moon;
+  const fs = d?.feed_status;
   const firstHour = (ok(d?.hourly) && d.hourly.periods?.[0]) || null;
 
   const hhmm = (s) => {
@@ -201,6 +202,17 @@ export function deriveDaily(d, now = new Date(), config = {}) {
       aqi: ok(aq) ? n0(aq.current) : EM,
       aqiBand: ok(aq) ? (aq.band || EM) : 'unavailable',
       available: air?.temperature_f != null || !!firstHour,
+      // The device badge measures time since OUR render, and since a render
+      // that reproduces the same pixels now resets it, nothing else on this
+      // page would notice an upstream that had frozen. The marine dashboard
+      // has always carried the feed chip; this one needs it for the same
+      // reason. Shown only when the worker says the feed is not fresh, so a
+      // healthy page stays clean.
+      feed: fs && fs.level && fs.level !== 'fresh'
+        ? (fs.age_minutes == null
+            ? `feed ${fs.level}`
+            : `feed ${Math.round(fs.age_minutes)}m old`)
+        : null,
     },
     fc: forecastBlocks(d?.hourly),
     sun: { rise: hhmm(sun?.sunrise_local), set: hhmm(sun?.sunset_local), daylight },

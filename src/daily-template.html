@@ -75,6 +75,11 @@
   .unit{font-size:35px;color:var(--ink-2);margin-left:-4px}
   .wxcond{font-family:var(--serif);font-size:33px;line-height:1.2}
   .wxcond .hl{font-family:var(--sans);font-size:22px;color:var(--ink-2);margin-top:7px;font-variant-numeric:tabular-nums}
+  /* Inverted, like the marine dashboard's stale chip: an upstream that has
+     stopped moving must be impossible to mistake for one that has not. */
+  .feedchip{display:inline-block;margin-left:12px;padding:0 8px;vertical-align:1px;
+            background:var(--ink);color:var(--paper);font-size:16px;font-weight:600;
+            letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
   .mg{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:16px}
   .mg > div{padding:0 16px;min-width:0}
   .mg > div:first-child{padding-left:0}
@@ -256,7 +261,9 @@ window.__DATA__ = null;
   /* ---- weather ---- */
   const W = D.wx || {};
   set('tp', W.temp); set('cond', W.cond);
-  set('hl', `${W.rangeLabel || 'High'} ${W.high ?? EM}° · Low ${W.low ?? EM}°`);
+  $('hl').innerHTML =
+    `${W.rangeLabel || 'High'} ${W.high ?? EM}\u00B0 \u00B7 Low ${W.low ?? EM}\u00B0` +
+    (W.feed ? `<span class="feedchip">${W.feed}</span>` : '');
   $('mg').innerHTML = [
     ['Humidity', W.rh, W.dew === EM ? '' : `dew point ${W.dew}°`],
     ['Pressure', W.pressure, W.ptrend === EM ? 'inHg' : `inHg · ${W.ptrend}`],

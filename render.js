@@ -19,6 +19,7 @@
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, renameSync, statSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
@@ -179,14 +180,22 @@ async function main() {
 
   const outBytes = statSync(OUT).size;
 
-  // Sidecar manifest. The Kindle fetches this (~200 bytes) first: it says whether
+  // Sidecar manifest. The Kindle fetches this (~300 bytes) first: it says whether
   // the PNG changed, so an unchanged dashboard costs no image download, and it
   // carries the render time so the device can judge staleness without trusting
   // its own clock against an HTTP header.
+  //
+  // `sha256` is what actually answers "did the picture change". rendered_at
+  // moves every 15 minutes whether or not a single pixel did, and the daily
+  // dashboard has no clock on it -- its view model is a pure function of the
+  // payload and the calendar date -- so overnight it can render byte-identical
+  // for hours. Comparing render times there would spend ~48 KB of wifi per
+  // check to redraw the same image.
+  const sha256 = createHash('sha256').update(readFileSync(OUT)).digest('hex');
   const manifest = {
     rendered_at: Math.floor(Date.now() / 1000),
     rendered_iso: new Date().toISOString(),
-    width: WIDTH, height: HEIGHT, bytes: outBytes,
+    width: WIDTH, height: HEIGHT, bytes: outBytes, sha256,
     image: OUT.split('/').pop(),
     worker_version: payload?.version ?? null,
     feed_level: payload?.feed_status?.level ?? null,

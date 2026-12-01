@@ -431,10 +431,26 @@ function Dashboard:fetch()
         return false, _("Manifest was not valid JSON.")
     end
 
+    -- Has the PICTURE changed? sha256 answers that; rendered_at only says the
+    -- renderer ran, which it does every 15 minutes whether or not a pixel
+    -- moved. The daily dashboard has no clock on it, so it renders
+    -- byte-identical for hours at a time and comparing render times would
+    -- re-download ~48 KB to redraw what is already on screen.
+    -- rendered_at stays as the fallback for a manifest published before
+    -- sha256 existed, so an old render on the branch still behaves.
     local cached = self:cachedManifest()
-    if cached and cached.rendered_at == manifest.rendered_at and fileExists(self:imagePath()) then
-        -- nothing new upstream: skip the image download entirely
-        logger.dbg("dashboard: unchanged, skipping image download")
+    local same_image = cached and fileExists(self:imagePath()) and (
+        (manifest.sha256 and cached.sha256 and manifest.sha256 == cached.sha256)
+        or (not manifest.sha256 and cached.rendered_at == manifest.rendered_at))
+
+    if same_image then
+        logger.dbg("dashboard: image unchanged, skipping download")
+        -- Store the NEW manifest even though no bytes moved. A render at this
+        -- moment produced these same pixels, so what is on screen is current
+        -- as of now and the staleness badge has to say so. Keeping the old
+        -- rendered_at here would make a perfectly current dashboard accuse
+        -- itself of being stale.
+        self.settings:saveSetting(self:manifestKey(), manifest)
         self.settings:saveSetting(self:checkedKey(), os.time())
         self.settings:flush()
         return false, nil, manifest
@@ -537,6 +553,8 @@ function Dashboard:show(force)
     local started = false
     NetworkMgr:runWhenOnline(function()
         started = true
+        -- Captured before the fetch, which may move the cached manifest on.
+        local badge_before = self:staleBadge()
         local updated, err = self:fetch()
         -- Wifi is the dominant battery cost here, so it goes down the moment
         -- the transfer resolves - success or failure.
@@ -561,6 +579,12 @@ function Dashboard:show(force)
                 })
             end
         elseif not had_cache then
+            self:render()
+        elseif self:staleBadge() ~= badge_before then
+            -- No new image, but its age changed: a render just confirmed these
+            -- pixels, so a STALE badge has to come off (or go on). Guarded by
+            -- the comparison because a repaint costs a full e-ink refresh, and
+            -- most skipped downloads change nothing visible at all.
             self:render()
         end
     end)

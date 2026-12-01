@@ -827,3 +827,66 @@ because the saved payload happened to say `falling`.
 It is a one-line fix and a standing reminder: a fixture is a photograph of one
 moment upstream, and the fields it happens to contain are not the fields the
 field contains.
+
+---
+
+## 22. The download that paid for nothing
+
+The daily dashboard was built, deployed, and about to be installed when a
+question — how often does the weather actually refresh? — turned up a cost
+nobody had priced.
+
+The chain has four cadences and only one of them is ours. The station feed
+samples every six minutes (239 history points, every gap exactly six). The NWS
+hourly series moves once an hour. We render every fifteen minutes. Pages serves
+`max-age=600`, and the device checks at most every ten minutes. End to end the
+weather on the panel is typically ten to twenty-five minutes old.
+
+That part was fine. The part that was not: the plugin decided whether to
+download by comparing `rendered_at`.
+
+```lua
+if cached.rendered_at == manifest.rendered_at and fileExists(...) then -- skip
+```
+
+`rendered_at` says the renderer ran. It does not say the picture changed. On the
+marine dashboard the distinction never mattered, because that page has a clock
+on it and genuinely differs every fifteen minutes. The daily dashboard has no
+clock. Its view model was diffed against itself at +15 minutes and +2 hours with
+the payload held constant: **nothing changes**. Overnight, with the temperature
+flat, it renders byte-identical for hours — and the Kindle pulled all 48 KB of
+it, every ten minutes, to redraw what was already on the screen.
+
+The fix is a `sha256` of the final PNG in the manifest, which is what actually
+answers the question. It costs about 75 bytes on a request the device makes
+anyway. `rendered_at` stays as the fallback for a manifest published before the
+field existed, so an old render on the branch still behaves.
+
+### The signal that went with it
+
+Skipping the download raised a question that looked like bookkeeping and was
+not. If no bytes move, should the cached manifest be updated?
+
+It has to be. The staleness badge measures time since the render that produced
+what you are looking at, and a render at 02:15 that reproduces 23:45's pixels
+has *confirmed* them — the picture is current as of 02:15. Keeping the old
+`rendered_at` would have a perfectly current dashboard accuse itself of being an
+hour old.
+
+But that reasoning has a hole, and it is §20's hole wearing different clothes.
+The badge's honesty depends on the render being a fresh look at the world. If
+the *upstream* froze, the worker would keep returning the same numbers, the
+render would keep producing the same pixels, the badge would keep resetting, and
+the daily dashboard — unlike the marine one — had nothing on it that would say
+so. The page would have been confidently, repeatedly wrong.
+
+So the daily dashboard now carries the feed chip too: inverted, unmissable,
+drawn only when the worker says its feed is not fresh. A clean page when all is
+well, an explicit mark when it is not.
+
+**The lesson, third time asked.** §20: a guarantee computed from metadata cannot
+detect a fault in the payload. §21: a fact computed twice is free to come out
+two ways. Here: removing a check is only safe if you know what the check was
+quietly also telling you. The download comparison was wasteful, but while it
+existed it meant a badge could only reset when something genuinely changed.
+Deleting the waste deleted the accident, and the accident had been load-bearing.
