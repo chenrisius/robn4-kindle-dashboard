@@ -421,13 +421,13 @@ function Dashboard:fetch()
     local body = {}
     local ok, err = httpGet(joinUrl(base, self:currentView().manifest), ltn12.sink.table(body))
     if not ok then
-        logger.warn("dashboard: manifest fetch failed:", err)
+        logger.warn("dashboard: manifest fetch failed -", self:currentView().id, "-", err)
         return false, err
     end
 
     local manifest = decodeJson(table.concat(body))
     if not manifest or not manifest.rendered_at then
-        logger.warn("dashboard: manifest did not parse")
+        logger.warn("dashboard: manifest did not parse -", self:currentView().id)
         return false, _("Manifest was not valid JSON.")
     end
 
@@ -444,7 +444,12 @@ function Dashboard:fetch()
         or (not manifest.sha256 and cached.rendered_at == manifest.rendered_at))
 
     if same_image then
-        logger.dbg("dashboard: image unchanged, skipping download")
+        -- info, not dbg: this is the whole point of carrying a hash, and
+        -- crash.log is the only way to see whether it works on the device.
+        -- At most one line per min_interval, so it is not noise.
+        logger.info("dashboard: unchanged, skipped download -", self:currentView().id,
+                    manifest.sha256 and "sha256 match" or "rendered_at match",
+                    "- saved", manifest.bytes or "?", "bytes")
         -- Store the NEW manifest even though no bytes moved. A render at this
         -- moment produced these same pixels, so what is on screen is current
         -- as of now and the staleness badge has to say so. Keeping the old
@@ -455,7 +460,11 @@ function Dashboard:fetch()
         self.settings:flush()
         return false, nil, manifest
     end
-    logger.info("dashboard: new render", manifest.rendered_iso or manifest.rendered_at,
+    -- Names the view: with two dashboards sharing one log, "new render" on its
+    -- own cannot be attributed to either, and the log is the only instrument
+    -- this device has.
+    logger.info("dashboard: new render -", self:currentView().id,
+                manifest.rendered_iso or manifest.rendered_at,
                 "-", manifest.summary or "")
 
     -- Download to a temp path and only swap on success, so a failed or truncated
@@ -488,7 +497,7 @@ function Dashboard:fetch()
         end
     end
 
-    logger.info("dashboard: image cached,", size, "bytes")
+    logger.info("dashboard: image cached -", self:currentView().id, size, "bytes")
     self.settings:saveSetting(self:manifestKey(), manifest)
     self.settings:saveSetting(self:checkedKey(), os.time())
     self.settings:flush()
@@ -593,7 +602,7 @@ function Dashboard:show(force)
     -- online. `started` is set on entry, so a merely slow fetch won't trip it.
     UIManager:scheduleIn(25, function()
         if not started then
-            logger.warn("dashboard: never got online; refresh abandoned")
+            logger.warn("dashboard: never got online; refresh abandoned -", self:currentView().id)
             UIManager:show(InfoMessage:new{
                 text = _("Could not get online to refresh.\nShowing the last image."),
                 timeout = 5,
