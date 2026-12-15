@@ -58,7 +58,7 @@ possibly be. In GitHub → Settings → Developer settings →
 | Resource owner | `chenrisius` |
 | Repository access | **Only select repositories** → `robn4-kindle-dashboard` |
 | Repository permissions | **Actions: Read and write** — and nothing else |
-| Expiration | your call; see *When it expires* below |
+| Expiration | **No expiration** — see *Expiry* below |
 
 Do not pick *Public Repositories (read-only)* at the Repository access step.
 It grants read-only regardless of what you then set under Permissions, and the
@@ -128,19 +128,46 @@ And from the GitHub side, a working cron shows up as a steady run of dispatches:
 gh run list --repo chenrisius/robn4-kindle-dashboard --limit 10
 ```
 
-## When it expires
+## Expiry
 
-A fine-grained token has a finite life. On the day it dies, the Worker starts
-getting `401` and the dashboard quietly stops updating — the exact failure this
-project already hit once, from the other end.
+**Set this token to *No expiration*.** Fine-grained tokens used to require a
+finite life, which is why the first one carried an expiry date and why the
+dashboard went dark on 12 Dec 2026 when it ran out. GitHub [made expiry optional
+for fine-grained PATs in October 2024][pat-changelog]; the 366-day cap now
+applies only to tokens issued against an *organization*, and this token's
+resource owner is the personal account `chenrisius`, so the option is there.
+The token in use since 15 Dec 2026 is set that way; the one before it was not,
+which is what caused the outage.
 
-Three things make that visible instead of silent:
+That is a real trade, not a free win. A token that never expires is a token that
+never stops working if it leaks. The reason it is the right call here is that
+the blast radius is already as small as GitHub can make it: `Actions: Read and
+write` on one public repository and nothing else. The worst a thief can do is
+start a render — the same thing the Worker does every fifteen minutes, and the
+same thing anyone can do by pushing a commit. There is no code, no secret and no
+other repository behind it. Weigh that against a credential that silently kills
+the dashboard on a date you will not remember, and the expiry is the bigger risk.
+
+Two things that *will* still revoke it, both by GitHub's own rules: pushing it
+to a public repository or gist, and leaving it unused for a year. The first is
+the one to care about — this repository is public, so the token lives in
+Cloudflare's secret store and must never be committed. The second cannot happen
+at 96 dispatches a day.
+
+**If it does ever stop working**, three things make it visible rather than silent:
 
 - the Kindle badges a stale image with its age, so the device itself tells you;
 - the health page flips `healthy: false`;
-- `wrangler tail` prints `dispatch failed 401`.
+- `wrangler tail` prints `dispatch failed 401` on the next tick.
 
-To fix: generate a new token the same way and re-run step 4. No redeploy needed.
+To fix: generate a new token the same way and re-run step 4. **You do not run
+`npm run deploy`** — `wrangler secret put` creates and deploys a new version of
+the Worker by itself, so the next cron tick inside 15 minutes carries the new
+value. The dormant GitHub `schedule` block keeps the dashboard limping at a few
+renders a day meanwhile, which is how this outage ran for three days before
+anyone chased it rather than announcing itself.
+
+[pat-changelog]: https://github.blog/changelog/2024-10-18-new-pat-rotation-policies-preview-and-optional-expiration-for-fine-grained-pats/
 
 ## Cost
 

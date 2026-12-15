@@ -296,13 +296,14 @@ localises the fault exactly:
 
 | Code | Cause | Fix |
 |---|---|---|
-| `401` | token expired or revoked | new token, then `cd cron && npm run secret` |
+| `401` | token expired or revoked | new token set to *No expiration*, then `cd cron && npm run secret` |
 | `403` | authenticates, but lacks `Actions: write` — usually *Public Repositories (read-only)* was picked for Repository access | edit the token in place; nothing to re-store |
 | `404` | wrong repo, or `WORKFLOW_FILE` names no file in `.github/workflows/` | fix `wrangler.toml`, redeploy |
 | nothing logged | Cloudflare never invoked the Worker | check the cron registered |
 
-Only `404` needs a redeploy: secrets bind at runtime, and editing a token's
-permissions does not change its value. Observed on first setup: a cron tick
+Only `404` needs `npm run deploy`. `wrangler secret put` deploys a new version
+of the Worker by itself, and editing a token's permissions does not change its
+value, so neither case needs a separate deploy. Observed on first setup: a cron tick
 reaches the Worker about **1 second** after its slot, so if the tail is silent
 15 seconds past the quarter-hour, the trigger is the problem, not the token.
 
