@@ -890,3 +890,89 @@ two ways. Here: removing a check is only safe if you know what the check was
 quietly also telling you. The download comparison was wasteful, but while it
 existed it meant a badge could only reset when something genuinely changed.
 Deleting the waste deleted the accident, and the accident had been load-bearing.
+
+---
+
+## 23. The box that looked full and wasn't
+
+A humidity reading of 100% pushed "Dew 61° · RH 100%" onto the vertical rule
+between the temperature and the wind. Three characters where there are normally
+two, and the line crossed into the divider.
+
+The tempting fix was to shave something — drop the `·`, tighten the gap, take a
+point off the type — because the two halves of that row both *looked* full. The
+left half is a 100px numeral and three lines of meta; the right half is a
+compass rose, another 100px numeral and three more lines. Neither looked like it
+had anything to give.
+
+### What the browser actually said
+
+Rather than guess, the fix came from rendering payloads and reading the boxes
+back:
+
+| case | left box needs | box is | over |
+|---|---|---|---|
+| today, RH 100% | 376 | 362 | 14 |
+| dew −10°, RH 100% | 391 | 362 | 29 |
+| three-digit air temperature | 437 | 362 | 75 |
+
+So the overflow was not new. At 362px the box had been marginal for ordinary
+readings all along; a three-character humidity is simply the first value common
+enough to expose it. The dashboard had been one unusually humid morning away
+from this since the layout was written.
+
+The right half reported `scrollWidth` 620 against a 622px box, which reads as
+*completely full* — two pixels of slack. It is not what it looks like.
+**`scrollWidth` returns the content width only when the content overflows; when
+it fits, it returns the element's own client width.** The right half's text
+actually ends 100px short of its own edge, even at the widest strings the worker
+can produce: `Gust 100.4 kt / From WNW · 285° / F12 hurricane force`. The
+measurement that mattered was not `scrollWidth` at all but the right edge of the
+innermost text node compared with the right edge of its container.
+
+Had the first reading been believed, the fix would have been to compress the
+left half into a box that was already too small — shaving the separator and the
+leading until it technically fit, degrading the typography to protect space that
+was never in contention.
+
+### Two problems, two fixes
+
+The left box is now 410px, which clears the realistic worst case with 19px to
+spare and still leaves the wind half about 50px of slack.
+
+A three-digit air temperature is a different problem and did not deserve the
+same answer. A third digit adds 61px to a 100px numeral — more than any fixed
+width can absorb without taking it off the other half, and the rule would have
+had to move a long way to accommodate a reading that happens on a handful of
+days a decade. But those are precisely the days the dashboard would be worth
+reading, and a layout that breaks at 100°F is a layout that breaks in a
+heatwave. `.bignum.long` drops the numeral to 82px at three digits instead, so
+the rule stays where it is and the page survives a temperature it will almost
+never see.
+
+### The instrument lied too
+
+The page-level overflow probe used to check the rest of the layout reported ten
+findings: tide labels and daylight-band hour marks apparently spilling hundreds
+of pixels past their containers. Every one was false. They are absolutely
+positioned inside a relative container, and a `scrollWidth` comparison cannot
+read those at all.
+
+They were only identifiable as noise by stashing the change and running the same
+probe against the unmodified page, which produced the identical ten findings.
+That is the general move: **a checker you have not run against a known-good
+state is not a checker, it is a source of plausible-looking output.**
+
+This is the third instrument in this project to need checking before it could be
+trusted. The skipped-download line was `logger.dbg`, which KOReader suppresses,
+so the mechanism it reported would have left no trace in `crash.log` and its
+absence would have been read as "never skipped" (fixed in `1d45f0d`, along with
+tagging every line with which dashboard it belongs to — with two of them sharing
+one log, an untagged line cannot be attributed to either). `crash.log` itself
+contains NUL bytes, so plain `grep` treats it as binary and silently returns
+nothing; it needs `-a`, and the first three greps run against it came back empty
+and nearly produced the conclusion that the plugin had logged nothing at all.
+And now a probe that answers confidently and wrongly.
+
+Silence, a wrong answer, and a right answer about the wrong thing. The last is
+the worst of the three, because it is the only one that looks like a finding.
