@@ -57,9 +57,22 @@
   .fresh.stale{background:var(--ink);color:var(--paper)}
   .cond-main{height:160px;flex:none;display:flex;align-items:center}
   .cbox{flex:1;display:flex;align-items:center;gap:20px;min-width:0}
-  .cbox:first-child{flex:0 0 362px}
+  /* 362 was too narrow and had been for a while; "RH 100%" is what finally
+     pushed it over the divider. Measured content widths for this box:
+       today, RH 100%                376
+       dew -10 deg, RH 100%          391   <- realistic worst
+       three-digit air temperature   437   <- handled by .bignum.long below
+     410 clears the realistic worst with 19px to spare. The wind box keeps
+     ~100px of slack even at "Gust 100.4 kt / From WNW / F12 hurricane force",
+     so the width comes out of genuine spare room, not off the other side. */
+  .cbox:first-child{flex:0 0 410px}
   .cbox+.cbox{border-left:2px solid var(--rule);padding-left:30px}
   .bignum{font-size:100px;font-weight:300;line-height:.8;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  /* A third digit adds 61px to the numeral, which no fixed box width survives
+     without stealing from the other half. 100F in the harbour is rare, not
+     impossible, and it would break the layout on exactly the day you most want
+     to read it. Shrinking the numeral instead keeps the divider still. */
+  .bignum.long{font-size:82px}
   .unit{font-size:28px;font-weight:400;color:var(--ink-2);margin-left:-4px}
   .cmeta{font-size:22px;color:var(--ink-2);line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
   .cmeta b{color:var(--ink);font-weight:500}
@@ -283,6 +296,9 @@ window.__DATA__ = null;
   set('fresh', D.station?.chip);
   if (D.station?.stale) $('fresh').classList.add('stale');
   set('temp', D.air?.temp);
+  // "105" rather than "60": shrink the numeral so the box still holds.
+  if (String(D.air?.temp ?? '').replace(/[^0-9-]/g, '').length >= 3)
+    $('temp').classList.add('long');
   $('tempmeta').innerHTML = D.air
     ? `High <b>${D.air.high}&deg;</b> ${D.air.highTime}<br>Low <b>${D.air.low}&deg;</b> ${D.air.lowTime}<br>Dew ${D.air.dew}&deg; · RH ${D.air.rh}%`
     : EM;
