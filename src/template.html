@@ -424,8 +424,11 @@ window.__DATA__ = null;
       if (abs % 6 !== 0) continue;
       const h = hh - ((D.band?.now ?? 0) % 1);
       if (h < 1 || h > HRS - 1) continue;
+      // "NOW" sits in this row at the left edge, so an hour this near it keeps
+      // its gridline and gives up its label.
+      const label = X(h) >= 82;
       g += `<line x1="${X(h)}" y1="${padT}" x2="${X(h)}" y2="${H-padB}" stroke="#9A9A9A" stroke-width="1.5" stroke-dasharray="3 7"/>`
-         + `<text x="${X(h)}" y="${H-8}" font-size="19" fill="#3A3A3A" text-anchor="middle" font-family="Inter">${String(abs % 24).padStart(2,'0')}:00</text>`;
+         + (label ? `<text x="${X(h)}" y="${H-8}" font-size="19" fill="#3A3A3A" text-anchor="middle" font-family="Inter">${String(abs % 24).padStart(2,'0')}:00</text>` : '');
     }
 
     const marks = pts.filter(p => p.type === 'H' || p.type === 'L').map(p => {
@@ -441,7 +444,7 @@ window.__DATA__ = null;
       + marks
       + `<line x1="1.5" y1="${padT-8}" x2="1.5" y2="${H-padB}" stroke="#000" stroke-width="4"/>`
       + `<circle cx="2" cy="${Y(pts[0].ft)}" r="6" fill="#000"/>`
-      + `<text x="11" y="${H-padB-9}" font-size="19" fill="#000" font-family="Inter" font-weight="600">NOW</text>`;
+      + `<text x="0" y="${H-8}" font-size="19" fill="#000" font-family="Inter" font-weight="600">NOW</text>`;
   })();
 
   /* ---- wind forecast: 12 two-hour blocks over the next 24 h ---- */

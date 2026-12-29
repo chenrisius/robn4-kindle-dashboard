@@ -1177,3 +1177,31 @@ own `sha2.lua` were run under fengari, with KOReader's other modules stubbed and
 real render as the image. One changed byte, a short file, the previous picture, a
 wifi login page, a bad write and an unreadable file were all refused. The previous
 plugin, given the first five, stored every one of them with no badge.
+
+## 30. "NOW" belongs with the hours
+
+"NOW" was drawn inside the tide chart, at the left edge just above the baseline.
+The curve and the first tide label use the same space. On 29 Dec 2026 at 16:41 EST,
+with low water 2 h 15 min away, the live page printed "NOW" over "L -0.33".
+
+**§28 made this worse.** It moved the tide labels 4 px closer to the curve to clear
+the table above, and measured them only against that table. Counted over 2,232
+simulated combinations (first extreme 0.2 to 6.2 h away, high or low, three tidal
+ranges, twelve clock times):
+
+| | before §28 | after §28 | now |
+|---|---|---|---|
+| "NOW" overlaps a tide label | 264 | 384 | 0 |
+| the curve runs through "NOW" | 888 | 936 | 0 |
+
+"NOW" is the label for hour zero, so it now sits in the hour row under the baseline,
+where neither the curve nor a tide label goes. Nudging it inside the chart would
+only have moved the collision to another state of the tide.
+
+**The cost.** An hour whose label would land beside "NOW" keeps its gridline and
+loses its label: 372 of the 2,232 cases, 17%. The table above still gives the exact
+time of each extreme.
+
+A full page rendered from live data at 16:44 EST looks right. The three fixtures
+render, but none of them has a tide curve, so they do not exercise this. Not yet
+seen on the Kindle.
