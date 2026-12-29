@@ -141,6 +141,19 @@ function deriveAlerts(al) {
 
 /* ---------- main ---------- */
 
+/** Air-quality and UV bands, short enough for a narrow box. */
+export const shortBand = (b) => b == null ? EM
+  : /sensitive/i.test(b) ? 'Sens. groups' : String(b).replace(/^very /i, 'V. ');
+
+/** The next full and new moon, soonest first. Both dashboards use it: each used to
+ *  put the full moon first even when the new one was sooner. */
+export function moonAhead(mo, now = new Date()) {
+  return [['Full', 'next_full'], ['New', 'next_new']]
+    .map(([name, key]) => ({ name, at: when(mo, key, now), date: mo?.[`${key}_local`]?.split(',')[0] }))
+    .filter(m => m.at && m.date)
+    .sort((a, b) => a.at - b.at);
+}
+
 export function derive(d, now = new Date()) {
   const out = {};
   const P = tzParts(now);
@@ -229,8 +242,7 @@ export function derive(d, now = new Date()) {
     waxing: mo?.phase != null ? mo.phase < 0.5 : true,
     label: mo?.label ? `${mo.label} · ${mo.illumination_pct ?? EM}%` : EM,
     rise: hm(when(mo, 'moonrise', now)), set: hm(when(mo, 'moonset', now)),
-    next: mo?.next_full_local ? `Full moon ${mo.next_full_local.split(',')[0]}`
-        : mo?.next_new_local  ? `New moon ${mo.next_new_local.split(',')[0]}` : EM
+    next: moonAhead(mo, now).map(m => `${m.name} moon ${m.date}`)[0] ?? EM
   };
 
   /* --- sun --- */
@@ -324,8 +336,6 @@ export function derive(d, now = new Date()) {
   /* --- UV / AQI --- */
   // The strip has room for a short word. "Unhealthy for Sensitive Groups" keeps the
   // half that tells it apart from plain "Unhealthy"; the number is beside it.
-  const shortBand = (b) => b == null ? EM
-    : /sensitive/i.test(b) ? 'Sens. groups' : String(b).replace(/^very /i, 'V. ');
   const uv = d?.uv, aq = d?.aqi;
   out.uv = {
     value: ok(uv) ? n0(uv.current) : EM, band: ok(uv) ? shortBand(uv.band) : 'n/a',

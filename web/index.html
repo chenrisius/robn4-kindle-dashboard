@@ -86,7 +86,7 @@ const VIEWS = [
   { id:'marine', label:'Marine', manifest:'dashboard.json', image:'dashboard.png',
     alt:'Kindle dashboard: New York Harbour conditions, tides, sun and moon' },
   { id:'daily',  label:'Daily',  manifest:'daily.json',     image:'daily.png',
-    alt:'Kindle dashboard: date, calendar, weather, habits' },
+    alt:'Kindle dashboard: date, calendar, weather, dates ahead' },
 ];
 let current = (location.hash.replace('#','') || 'marine');
 if (!VIEWS.some(v => v.id === current)) current = 'marine';

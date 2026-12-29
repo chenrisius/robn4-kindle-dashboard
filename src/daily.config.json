@@ -1,17 +1,5 @@
 {
-  "_comment": "Content for the daily dashboard. Edit freely; nothing here is derived from the worker. habits are [label, time-of-day] and render in this order. quotes are picked by day of year, so the same day always shows the same one.",
-
-  "habits": [
-    ["16 oz water",      "Morning"],
-    ["Track weight",     "Morning"],
-    ["10 min mobility",  "Morning"],
-    ["10 min yoga",      "Morning"],
-    ["6 min meditation", "Morning"],
-    ["Supplements",      "Morning"],
-    ["16 oz water",      "Afternoon"],
-    ["16 oz water",      "Evening"],
-    ["Supplements",      "Evening"]
-  ],
+  "_comment": "Content for the daily dashboard. Edit freely; nothing here is derived from the worker. quotes are picked by day of year, so the same day always shows the same one.",
 
   "quotes": [
     { "text": "It is not that we have a short time to live, but that we waste a lot of it.", "who": "Seneca" },
