@@ -321,15 +321,19 @@ export function derive(d, now = new Date()) {
   };
 
   /* --- UV / AQI --- */
+  // The strip has room for a short word. "Unhealthy for Sensitive Groups" keeps the
+  // half that tells it apart from plain "Unhealthy"; the number is beside it.
+  const shortBand = (b) => b == null ? EM
+    : /sensitive/i.test(b) ? 'Sens. groups' : String(b).replace(/^very /i, 'V. ');
   const uv = d?.uv, aq = d?.aqi;
   out.uv = {
-    value: ok(uv) ? n0(uv.current) : EM, band: ok(uv) ? (uv.band ?? EM) : 'unavailable',
+    value: ok(uv) ? n0(uv.current) : EM, band: ok(uv) ? shortBand(uv.band) : 'n/a',
     x: ok(uv) && uv.peak_today != null
        ? `peak ${n1(uv.peak_today)} · ${hm(parseLocal(uv.peak_time_local, now))}` : '',
     available: ok(uv), bands: UV_BANDS, marker: ok(uv) ? markerPct(uv.current, UV_MAX) : 0
   };
   out.aqi = {
-    value: ok(aq) ? n0(aq.current) : EM, band: ok(aq) ? (aq.band ?? EM) : 'unavailable',
+    value: ok(aq) ? n0(aq.current) : EM, band: ok(aq) ? shortBand(aq.band) : 'n/a',
     x: ok(aq) ? `PM2.5 ${n0(aq.pm2_5)} · PM10 ${n1(aq.pm10)}` : '',
     available: ok(aq), bands: AQI_BANDS, marker: ok(aq) ? markerPct(aq.current, AQI_MAX) : 0
   };
