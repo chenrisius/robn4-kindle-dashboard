@@ -374,12 +374,14 @@ export function derive(d, now = new Date()) {
 
   /* --- marine forecast --- */
   const f = d?.forecast;
+  // "around 2 ft" reaches us as low 2, high 2. It is one number, not "2–2".
+  const span = (lo, hi) => lo != null && lo === hi ? `${hi}` : `${lo ?? EM}–${hi ?? EM}`;
   const chipWind = (p) => {
     // The PEAK step, not the first. `wind` is only how the period opens: "5 to 10
     // kt, increasing to 10 to 15" used to print a 5–10 chip.
     const w = p?.wind_peak ?? p?.wind;
     if (!w) return EM;
-    const base = `${w.dir ?? ''} ${w.kt_low ?? EM}–${w.kt_high ?? EM} kt`.trim();
+    const base = `${w.dir ?? ''} ${span(w.kt_low, w.kt_high)} kt`.trim();
     return p.gust_kt ? `${base} G${p.gust_kt}` : base;
   };
   const chipWave = (p) => {
@@ -387,7 +389,7 @@ export function derive(d, now = new Date()) {
     // "2 to 4 ft, occasionally to 5 ft": the worker keeps the 5 in a field of its
     // own, so a chip built from the range alone understates the sea.
     const occ = p?.waves_occasional_ft;
-    const range = hi == null ? null : (lo == null || lo === 0) ? `≤${hi}` : `${lo}–${hi}`;
+    const range = hi == null ? null : (lo == null || lo === 0) ? `≤${hi}` : span(lo, hi);
     const extra = occ != null && (hi == null || occ > hi) ? `occ ${occ}` : null;
     return range || extra ? `${[range, extra].filter(Boolean).join(' ')} ft` : EM;
   };
@@ -395,9 +397,10 @@ export function derive(d, now = new Date()) {
     available: ok(f),
     zone: ok(f) ? `${f.zone ?? ''} ${f.zone_name ?? ''}`.trim() : EM,
     issued: ok(f) && f.issue_time_text ? `issued ${hm(parseIssue(f.issue_time_text, now))}` : '',
-    rows: (ok(f) && Array.isArray(f.periods) ? f.periods.slice(0, 2) : []).map(p => ({
-      name: p.name ?? EM, windChip: chipWind(p), waveChip: chipWave(p), text: p.text ?? EM
-    }))
+    rows: (ok(f) && Array.isArray(f.periods) ? f.periods.slice(0, 2) : []).map(p => {
+      const windChip = chipWind(p), waveChip = chipWave(p);
+      return { name: p.name ?? EM, windChip, waveChip, text: dropRepeats(p.text, windChip, waveChip) };
+    })
   };
 
   /* --- alerts --- */
@@ -412,6 +415,30 @@ export function derive(d, now = new Date()) {
   ].filter(Boolean).join(' · ');
 
   return out;
+}
+
+/** Forecast text without the sentences its two chips already say in full.
+ *  A sentence goes only if it matches one of these patterns from end to end AND
+ *  spells the very chip on the row. Anything more ("becoming NW", "after
+ *  midnight", a second range) fails the pattern and stays, because the chip shows
+ *  only the peak. If nothing would be left the text stays whole: a blank there
+ *  would read as missing data. */
+export function dropRepeats(text, windChip, waveChip) {
+  if (!text) return EM;
+  const range = (lo, hi) => hi && hi !== lo ? `${lo}–${hi}` : lo;
+  const asChip = (s) => {
+    let m = s.match(/^([NSEW]{1,3}) winds (?:around )?(\d+)(?: to (\d+))? kt(?: with gusts up to (\d+) kt)?\.$/);
+    if (m) return `${m[1]} ${range(m[2], m[3])} kt${m[4] ? ` G${m[4]}` : ''}`;
+    m = s.match(/^(?:Waves|Seas) (\d+) ft or less\.$/);
+    if (m) return `≤${m[1]} ft`;
+    m = s.match(/^(?:Waves|Seas) (?:around )?(\d+)(?: to (\d+))? ft(?:, occasionally to (\d+) ft)?\.$/);
+    return m ? `${range(m[1], m[2])}${m[3] ? ` occ ${m[3]}` : ''} ft` : null;
+  };
+  const kept = text.trim().split(/(?<=\.)\s+/).filter(s => {
+    const c = asChip(s);
+    return c == null || (c !== windChip && c !== waveChip);
+  });
+  return kept.length ? kept.join(' ') : text;
 }
 
 /** "608 PM EST Wed Nov 11 2026" -> Date */
