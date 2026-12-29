@@ -15,8 +15,11 @@
     "dev": "node tools/autorender.mjs & node tools/serve.mjs out"
   },
   "dependencies": {
-    "sharp": "^0.33.5",
     "@fontsource/inter": "^5.1.0",
-    "@fontsource/literata": "^5.1.0"
+    "@fontsource/literata": "^5.1.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "luaparse": "^0.3.1"
   }
 }

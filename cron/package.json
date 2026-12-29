@@ -10,7 +10,7 @@
     "crons": "wrangler triggers deploy"
   },
   "devDependencies": {
-    "wrangler": "^4.160.1"
+    "wrangler": "^4.177.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
