@@ -246,12 +246,15 @@ Published files:
 | `daily.json` | ~280 B manifest for the daily dashboard |
 | `daily.png` | 1072×1448, 16-grey, ~50 KB |
 
-**Both dashboards must render or neither is published.** The publish step
+**A failed daily render does not hold back the marine one.** The publish step
 force-pushes `out/` as a fresh orphan commit, so a file missing from `out/` is
-*deleted* from `gh-pages` — a failed daily render would leave a 404 rather than
-a stale dashboard. Failing the job instead keeps the previous commit, with both
-dashboards, intact. The cost is that a bug in one renderer stops the other
-updating; `render.yml` records why that is the right trade for now.
+*deleted* from `gh-pages`. When only the daily render fails, the workflow puts the
+previous `daily.png` and `daily.json` back unchanged, original `rendered_at`
+included, so the device badges the page by its true age. Marine publishes, and
+then the run fails on purpose so the broken daily page is not missed: a red run
+can mean marine is fine, so read the last step. If marine fails, or the previous
+daily pair cannot be fetched or does not match its `sha256`, nothing is published.
+See DESIGN.md §27.
 
 **Why the clock is on Cloudflare.** The first deployment relied on GitHub's own
 `schedule` event, which delivered **1 of ~46 slots over 11.6 hours** — a 2%
