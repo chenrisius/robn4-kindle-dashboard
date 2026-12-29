@@ -81,8 +81,8 @@
   .cmeta{font-size:22px;color:var(--ink-2);line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
   .cmeta b{color:var(--ink);font-weight:500}
   .strip{height:62px;flex:none;border-top:2px solid var(--rule);display:flex;align-items:center}
-  .strip > div{display:flex;align-items:baseline;gap:8px;min-width:0}
-  .strip > div + div{border-left:2px solid var(--rule);padding-left:16px;margin-left:8px}
+  .strip > div{flex:1 1 auto;display:flex;align-items:baseline;gap:7px;min-width:0}  /* as wide as its text, plus a share of what's left */
+  .strip > div + div{border-left:2px solid var(--rule);padding-left:9px;margin-left:6px}
   .strip .v{font-size:27px;white-space:nowrap;font-variant-numeric:tabular-nums}
   .strip .x{font-size:17px;white-space:nowrap;color:var(--ink-2);font-variant-numeric:tabular-nums}
 
@@ -124,9 +124,11 @@
            font-family:var(--serif);font-size:23px;color:var(--ink-2)}
   /* Compressed by an active alert: the arrows go first, then everything tightens */
   .alert.on ~ .windfc .wfar{display:none}
-  .alert.on ~ .windfc .wfhr{font-size:17px}
-  .alert.on ~ .windfc .wfkt{font-size:24px}
-  .alert.on ~ .windfc .wfgu{font-size:17px;line-height:1.3;border-width:2px}
+  /* Three rows in 62px. At line-height 1 they took 67 and the boxes lost their
+     bottom border. Digits have no descenders, so the slack comes from there. */
+  .alert.on ~ .windfc .wfhr{font-size:17px;line-height:.9}
+  .alert.on ~ .windfc .wfkt{font-size:24px;line-height:.9}
+  .alert.on ~ .windfc .wfgu{font-size:17px;line-height:1.15;border-width:2px}
 
   /* ===== TIDE 290 ===== */
   .tide{height:290px;flex:none;display:flex;flex-direction:column}
@@ -314,15 +316,15 @@ window.__DATA__ = null;
   const S = D.strip || {};
   // UV and AQI moved in here when the wind forecast took the indices zone.
   // They lose their banded scales; the band WORD carries the interpretation.
-  const cell = (k, v, x, grow) =>
-    `<div style="flex:${grow}"><span class="k">${k}</span><span class="v">${v ?? EM}</span>` +
+  const cell = (k, v, x) =>
+    `<div><span class="k">${k}</span><span class="v">${v ?? EM}</span>` +
     `<span class="x">${x ?? ''}</span></div>`;
   $('strip').innerHTML =
-    cell('Press', S.pressV, S.pressX, 1.21) +
-    cell('Vis',   S.visV,   S.visX,   1.11) +
-    cell('Water', S.waterV, S.waterX, 0.9) +
-    cell('UV',    D.uv?.value,  D.uv?.band,  0.72) +
-    cell('AQI',   D.aqi?.value, D.aqi?.band, 1.06);
+    cell('Press', S.pressV, S.pressX) +
+    cell('Vis',   S.visV,   S.visX) +
+    cell('Water', S.waterV, S.waterX) +
+    cell('UV',    D.uv?.value,  D.uv?.band) +
+    cell('AQI',   D.aqi?.value, D.aqi?.band);
 
   /* ---- moon ----
      Terminator is a half-ellipse of semi-minor axis r*|1-2f|; the arc sweep

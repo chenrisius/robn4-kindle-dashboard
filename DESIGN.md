@@ -1269,3 +1269,27 @@ throws, on either page, still exit 1 and leave the previous image alone.
 
 The new fixtures show two layout faults that are not fixed here: "UV unavailable" runs
 into AQI, and the gust boxes lose their bottom border when an alert is showing.
+
+## 33. The strip and the alert-day gust boxes did not fit their space
+
+§32's fixtures showed both. Measured in Chrome at 1072 px:
+
+**The five strip cells had fixed shares of the width**, tuned to one day's text. "UV —
+unavailable" ended 38 px past its cell and ran into AQI. Each cell is now as wide as
+its text, plus an equal share of what is left, so the dividers move a little between
+renders. The gaps in the CSS are minimums, seen only when the strip is full.
+
+Four words are shorter on this page only: "n/a" for a missing UV or AQI, as visibility
+already said, "Sens. groups" for "Unhealthy for Sensitive Groups", and "V." for "Very".
+The number stays beside each. The long names were taken from the standard UV and AQI
+scales; they have not been seen in the live feed.
+
+**On an alert day the wind rows needed 67 px and had 62**, so the gust boxes lost their
+bottom border. The line heights are tighter now and the type sizes are the same.
+
+Forty cells over eight renders, the four fixtures and four with made-up long labels:
+none overflow. The longest combination has about 1 px to spare. The Daily page is
+byte-identical for all four fixtures. Not yet seen on the Kindle.
+
+Left alone: on an alert day F5-F6 gusts are bold but do not get the heavy border they
+have on other days.
