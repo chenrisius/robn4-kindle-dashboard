@@ -1098,3 +1098,41 @@ direction only: a marine failure still stops the daily page.
 **What is verified.** Every row above, by running the workflow's own step scripts
 against a local copy of `gh-pages`. **Not verified**: the failure path on a real
 GitHub runner. It runs there the next time a daily render fails.
+
+## 28. Three lines that did not fit, one of them new
+
+On 29 Dec 2026 the live page read "F4 moderate breez" and drew "H 4.61" against the
+"LOW" in the table above it.
+
+| | Before | After |
+|---|---|---|
+| `F4 moderate breeze` | 11 px past the page edge | 7 px inside |
+| `F12 hurricane force` | 8 px past | 10 px inside |
+| High-tide label against the table | under 4 px clear, or overlapping, in 96 of 138 simulated tides | at least 9 px clear in all 138 |
+| `Current pred.` line | wrapped in 6 of 12 simulated cases | fits in all 12 |
+
+**The wind label corrects §23.** That section took 48 px from the wind half on the
+grounds that its text ended 100 px short of the edge, even at F12. Measured again,
+F4 and F12 both run past it. The room now comes from the wind half's own gaps: 24
+px of padding and 14 px between items, down from 30 and 20.
+
+**The tide label** is a collision between two boxes that each look right alone. The
+three-row table is taller than its 80 px row and overhangs the curve below. The
+rows are 4 px closer, the curve starts 8 px lower and is that much shorter, and
+labels sit 4 px nearer their dots.
+
+**The current line was broken by §24.** Adding "pred." made it too long for "near
+slack after flood", so it wrapped onto a second line and through the rule above.
+The old label fits in all 12 cases. The check run at the time compared the text's
+right edge with the page's, and wrapped text never passes the right edge, so it
+reported a fit. **A width check has to forbid wrapping first.** The line is now
+21 px instead of 23, and `nowrap`.
+
+**What is verified.** The cases above, measured in Chrome at every Beaufort force
+and at spring, neap and current tide ranges, with and without an alert bar, plus
+renders of the live payload and the three fixtures. The wind probe gave the same
+11 px and 8 px on the unmodified page as an earlier, separate one.
+
+**Not fixed.** At 100 kt and over the wind text still runs off the edge, by 51 px at
+F12. "NOW" sits very close to a low-tide label when the low is two to three hours
+away.
