@@ -105,7 +105,39 @@ const UV_MAX = 12;
 const UV_BANDS  = [{ w: 3, h: 0 }, { w: 3, h: 1 }, { w: 2, h: 2 }, { w: 3, h: 3 }, { w: 1, h: 4 }];
 const AQI_MAX = 300;
 const AQI_BANDS = [{ w: 50, h: 0 }, { w: 50, h: 1 }, { w: 50, h: 2 }, { w: 50, h: 3 }, { w: 100, h: 4 }];
+const WIND_MODEL = { open_meteo_hourly: 'Open-Meteo model' };
 const markerPct = (v, max) => v == null ? 0 : Math.min(Math.max(v / max, 0.025), 1) * 100;
+
+/* ---------- alerts ----------
+ * The bar has room for one headline, so it must be the worst one, not whichever
+ * the feed listed first. Deterministic: product class first, then the hazard
+ * within it. A Gale Watch outranks a Small Craft Advisory because the hazard it
+ * names is worse; the others are still named beside it, so nothing is hidden. */
+const ALERT_CLASS = [/\bwarning\b/i, /\bwatch\b/i, /\badvisory\b/i];
+const ALERT_HAZARD = [/tornado/i, /hurricane/i, /special marine/i, /tropical storm/i,
+                      /\bstorm\b/i, /gale/i, /small craft/i];
+function alertRank(name) {
+  const at = (list) => { const i = list.findIndex(re => re.test(name)); return i < 0 ? list.length : i; };
+  return at(ALERT_CLASS) * 100 + at(ALERT_HAZARD);
+}
+
+/** null means the feed answered and said "none". Anything else must be drawn:
+ *  a dead alerts feed and a quiet harbour used to look identical. */
+function deriveAlerts(al) {
+  const list = Array.isArray(al?.alerts) ? al.alerts : null;
+  if (!ok(al) || (al.count == null && !list))
+    return { unknown: true, headline: 'ALERTS UNAVAILABLE', detail: 'feed down · check NWS before sailing' };
+  const count = Math.max(al.count ?? 0, list?.length ?? 0);
+  if (count === 0) return null;
+  const names = [...new Set((list ?? []).map(a => a?.event || 'Unnamed alert'))]
+    .sort((a, b) => alertRank(a) - alertRank(b));
+  const rest = names.slice(1);
+  return {
+    count,
+    headline: (names[0] ?? 'Active alert').toUpperCase(),
+    detail: rest.length ? `also ${rest.join(', ')}` : count > 1 ? `+${count - 1} more active` : 'active now'
+  };
+}
 
 /* ---------- main ---------- */
 
@@ -160,7 +192,8 @@ export function derive(d, now = new Date()) {
     kt: n1(w?.speed_kt), gust: n1(w?.gust_kt),
     cardinal: w?.direction_cardinal ?? EM, deg: n0(w?.direction_deg),
     // the arrow points DOWNWIND; the label says where it blows FROM
-    arrowDeg: (w?.direction_deg ?? 0) + 180,
+    // No direction means no arrow: defaulting to 0 drew a confident northerly.
+    arrowDeg: w?.direction_deg != null ? w.direction_deg + 180 : null,
     // "F4" not "Force 4": standard shorthand, and it buys the ~60px that lets the
     // full descriptor fit at every force ("F4 moderate breeze", "F12 hurricane force")
     beaufort: w?.beaufort_force != null
@@ -171,12 +204,15 @@ export function derive(d, now = new Date()) {
   const pr = d?.pressure, vis = d?.visibility, wa = d?.water;
   // The strip carries five cells now (UV and AQI joined it), so every trailing
   // string is cut to the bone: the trend becomes an arrow, water drops its source.
-  const TREND = { falling: '↓', rising: '↑', steady: '→' };
+  // The rapid pair was missing, so the arrow vanished exactly when the pressure
+  // was moving fastest. An unrecognised word prints "?" rather than nothing.
+  const TREND = { falling: '↓', rising: '↑', steady: '→',
+                  falling_rapidly: '↓↓', rising_rapidly: '↑↑' };
   out.strip = {
     pressV: n0(pr?.mb),
     // inHg dropped: five cells in 984px can't carry it. mb + trend arrow is the
     // reading you act on; the absolute inHg value is a lookup, not a glance.
-    pressX: pr ? `mb ${TREND[pr.trend] ?? ''}`.trim() : EM,
+    pressX: pr ? `mb ${pr.trend ? (TREND[pr.trend] ?? '?') : ''}`.trim() : EM,
     visV: ok(vis) ? n1(vis.nm) : EM,
     visX: ok(vis) ? `nm · ${vis.station ?? EM}` : 'n/a',
     waterV: wa?.temperature_f != null ? n1(wa.temperature_f) + '°' : EM,
@@ -276,6 +312,9 @@ export function derive(d, now = new Date()) {
 
   out.windForecast = {
     available: blocks.filter(Boolean).length >= 3,
+    // Whose forecast this is. It is a different source from the NWS text further
+    // down the page and the two can disagree, so the strip has to say so.
+    source: ok(wf) ? (WIND_MODEL[wf.source] ?? 'model') : '',
     blocks,
     peak: pk ? `peak gust ${n0(pk.gust)} kt ${hm(pk.at)}` : '',
     nowHour: P.h + P.mi / 60
@@ -336,13 +375,17 @@ export function derive(d, now = new Date()) {
   /* --- marine forecast --- */
   const f = d?.forecast;
   const chipWind = (p) => {
-    if (!p?.wind) return EM;
-    const base = `${p.wind.dir ?? ''} ${p.wind.kt_low ?? EM}–${p.wind.kt_high ?? EM} kt`.trim();
+    // The PEAK step, not the first. `wind` is only how the period opens: "5 to 10
+    // kt, increasing to 10 to 15" used to print a 5–10 chip.
+    const w = p?.wind_peak ?? p?.wind;
+    if (!w) return EM;
+    const base = `${w.dir ?? ''} ${w.kt_low ?? EM}–${w.kt_high ?? EM} kt`.trim();
     return p.gust_kt ? `${base} G${p.gust_kt}` : base;
   };
   const chipWave = (p) => {
-    if (!p?.waves) return EM;
-    const { ft_low: lo, ft_high: hi } = p.waves;
+    const s = p?.waves_peak ?? p?.waves;
+    if (!s) return EM;
+    const { ft_low: lo, ft_high: hi } = s;
     if (hi == null) return EM;
     return (lo == null || lo === 0) ? `≤${hi} ft` : `${lo}–${hi} ft`;
   };
@@ -355,11 +398,8 @@ export function derive(d, now = new Date()) {
     }))
   };
 
-  /* --- alerts: zero today, but it must have a designed state --- */
-  const al = d?.alerts;
-  out.alerts = (ok(al) && al.count > 0)
-    ? { count: al.count, headline: (al.alerts?.[0]?.event ?? 'Active alert').toUpperCase() }
-    : null;
+  /* --- alerts --- */
+  out.alerts = deriveAlerts(d?.alerts);
 
   /* --- footer --- */
   const seas = d?.seas;

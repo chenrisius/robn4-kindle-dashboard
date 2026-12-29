@@ -46,6 +46,9 @@ const TARGETS = {
     build: (payload) => derive(payload, new Date()),
     vital: (v) => [v.air?.temp, v.wind?.kt, v.tide?.level],
     vitalNote: 'air/wind/tide all empty',
+    // When the wind was MEASURED. The device ages its badge from this, because a
+    // render can already be 20 minutes behind the anemometer when it is made.
+    obsAt: (p) => Math.floor(Date.parse(p?.feed_status?.last_obs_utc) / 1000),
     summary: (v) => `${v.air.temp}F ${v.wind.kt}kt tide ${v.tide.level}ft`,
     line: (v) => `${v.meta.weekday} ${v.meta.dateFull} ${v.meta.clock} · ` +
                  `${v.air.temp}°F · ${v.wind.kt} kt · tide ${v.tide.level} ft · ${v.station.chip}`,
@@ -192,9 +195,12 @@ async function main() {
   // for hours. Comparing render times there would spend ~48 KB of wifi per
   // check to redraw the same image.
   const sha256 = createHash('sha256').update(readFileSync(OUT)).digest('hex');
+  // Omitted, never null, when unknown: the plugin persists the manifest.
+  const obsAt = TARGET.obsAt?.(payload);
   const manifest = {
     rendered_at: Math.floor(Date.now() / 1000),
     rendered_iso: new Date().toISOString(),
+    ...(Number.isFinite(obsAt) ? { obs_at: obsAt } : {}),
     width: WIDTH, height: HEIGHT, bytes: outBytes, sha256,
     image: OUT.split('/').pop(),
     worker_version: payload?.version ?? null,
