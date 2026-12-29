@@ -65,11 +65,12 @@
        today, RH 100%                376
        dew -10 deg, RH 100%          391   <- realistic worst
        three-digit air temperature   437   <- handled by .bignum.long below
-     410 clears the realistic worst with 19px to spare. The wind box keeps
-     ~100px of slack even at "Gust 100.4 kt / From WNW / F12 hurricane force",
-     so the width comes out of genuine spare room, not off the other side. */
+     410 clears the realistic worst with 19px to spare. This comment used to say
+     the wind box kept ~100px of slack. It did not: see the next rule. */
   .cbox:first-child{flex:0 0 410px}
-  .cbox+.cbox{border-left:2px solid var(--rule);padding-left:30px}
+  /* Tighter than the left half on purpose. At 30px and 20px gaps "F4 moderate
+     breeze" ran 11px past the page edge and F12 8px; these clear F4 by 7px. */
+  .cbox+.cbox{border-left:2px solid var(--rule);padding-left:24px;gap:14px}
   .bignum{font-size:100px;font-weight:300;line-height:.8;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
   /* A third digit adds 61px to the numeral, which no fixed box width survives
      without stealing from the other half. 100F in the harbour is rare, not
@@ -137,14 +138,16 @@
   .tidenow .u{font-size:26px;color:var(--ink-2)}
   .tidenow .st{font-size:25px;font-family:var(--serif)}
   .tidenext{flex:1;border-left:2px solid var(--rule);padding-left:28px;
-            display:grid;grid-template-columns:auto auto auto 1fr;gap:7px 18px;align-content:center;
+            display:grid;grid-template-columns:auto auto auto 1fr;gap:3px 18px;align-content:center;
             font-variant-numeric:tabular-nums}
   .tidenext .t{font-size:27px;font-weight:500}
   .tidenext .h{font-size:27px}
   .tidenext .c{font-size:21px;color:var(--ink-2)}
   .tidecurve{height:134px;flex:none}
+  /* 21px, not 23: with "pred." in the label, "near slack after flood" wrapped onto a
+     second line and through the rule above. nowrap so it can never do that again. */
   .tidecur{height:44px;flex:none;border-top:2px solid var(--rule);display:flex;align-items:center;gap:14px;
-           font-size:23px;font-variant-numeric:tabular-nums}
+           font-size:21px;white-space:nowrap;font-variant-numeric:tabular-nums}
   .tidecur .d{color:var(--ink-2)}
 
   /* ===== MARINE 180 ===== */
@@ -386,7 +389,9 @@ window.__DATA__ = null;
         'font-family="Literata">\u2014 tide predictions unavailable</text>';
       return;
     }
-    const W = 984, H = 134, padT = 30, padB = 30, HRS = 24;
+    // The table above overhangs this box, so a high's label can meet its last row.
+    // padT, the label offset below and the table's row gap keep them apart.
+    const W = 984, H = 134, padT = 38, padB = 30, HRS = 24;
     const fts = pts.map(p => p.ft);
     const lo = Math.min(...fts), hi = Math.max(...fts);
     const FMIN = Math.min(0, lo - 0.3), FMAX = hi + 0.6;
@@ -427,7 +432,7 @@ window.__DATA__ = null;
       const anchor = X(p.h) > W - 90 ? 'end' : (X(p.h) < 60 ? 'start' : 'middle');
       return `<line x1="${X(p.h)}" y1="${Y(p.ft)}" x2="${X(p.h)}" y2="${H-padB}" stroke="#000" stroke-width="2"/>`
            + `<circle cx="${X(p.h)}" cy="${Y(p.ft)}" r="5.5" fill="${p.type==='H'?'#000':'#fff'}" stroke="#000" stroke-width="3"/>`
-           + `<text x="${X(p.h)}" y="${Y(p.ft)-17}" font-size="20" fill="#000" text-anchor="${anchor}" font-family="Inter" font-weight="500">${p.type} ${p.ft.toFixed(2)}</text>`;
+           + `<text x="${X(p.h)}" y="${Y(p.ft)-13}" font-size="20" fill="#000" text-anchor="${anchor}" font-family="Inter" font-weight="500">${p.type} ${p.ft.toFixed(2)}</text>`;
     }).join('');
 
     $('tidesvg').innerHTML = g
