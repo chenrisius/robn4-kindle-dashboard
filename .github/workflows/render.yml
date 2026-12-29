@@ -57,21 +57,43 @@ jobs:
       # If the worker is unreachable render.js exits non-zero and this job fails,
       # which leaves the PREVIOUS Pages deployment live. A stale dashboard that
       # says it is stale beats replacing it with a broken one.
+      - name: Render marine
+        run: node render.js
+
+      # A failed daily render must not hold back the marine one. It used to:
+      # both had to render or neither was published, and on 17-18 Dec 2026 three
+      # runs in which only the daily page lacked data left the marine page on old
+      # wind as well.
       #
-      # BOTH dashboards must render or neither is published, and that coupling
-      # is deliberate. The publish step force-pushes out/ as a fresh orphan
-      # commit, so a file that is missing from out/ is deleted from gh-pages --
-      # a failed daily render would not leave a stale daily dashboard, it would
-      # leave a 404 and a device showing nothing. Failing the job instead keeps
-      # the previous commit, with both dashboards, live and intact.
+      # The coupling existed because the publish step force-pushes out/ as a
+      # fresh orphan commit, so a file missing from out/ is deleted from
+      # gh-pages and the device gets a 404. So the previous daily pair is put
+      # back instead. THIS IS NOT A FALLBACK RENDER: it is the PNG and manifest
+      # already live, byte for byte, with their original rendered_at, so the
+      # device badges the page by its true age. Never touch that timestamp.
       #
-      # The cost is real: a bug in the daily renderer stops the marine one
-      # updating too. That is the right trade while they share one payload and
-      # one publish, but it is the first thing to revisit if they diverge.
-      - name: Render
+      # If the previous pair cannot be fetched, or the PNG does not match the
+      # sha256 in its manifest, this step fails and nothing is published. The
+      # rm matters: a failed render can leave a .tmp.png behind, and the publish
+      # step adds everything in out/.
+      - name: Render daily, or keep the previous one
+        id: daily
         run: |
-          node render.js
-          node render.js --target daily
+          if node render.js --target daily; then exit 0; fi
+
+          rm -f out/daily*
+          git fetch -q --depth 1 origin gh-pages
+          git show FETCH_HEAD:daily.png  > out/daily.png
+          git show FETCH_HEAD:daily.json > out/daily.json
+          WANT="$(jq -r .sha256 out/daily.json)"
+          GOT="$(sha256sum out/daily.png | cut -d' ' -f1)"
+          if [ "$WANT" != "$GOT" ]; then
+            echo "::error::The previous daily image does not match its manifest; publishing nothing."
+            exit 1
+          fi
+          KEPT="$(jq -r .rendered_iso out/daily.json)"
+          echo "::warning::Daily render failed; keeping the one from $KEPT."
+          echo "kept=$KEPT" >> "$GITHUB_OUTPUT"
 
       - name: Summarise
         run: |
@@ -151,3 +173,13 @@ jobs:
           exit 1
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # The marine page is live by now. Fail the run anyway, so a broken daily
+      # page still shows up as a red run instead of going quietly stale.
+      - name: Report a failed daily render
+        if: steps.daily.outputs.kept != ''
+        run: |
+          echo "::error::Marine was published. Daily failed to render, so the one from $KEPT is still live."
+          exit 1
+        env:
+          KEPT: ${{ steps.daily.outputs.kept }}

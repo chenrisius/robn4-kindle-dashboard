@@ -1064,3 +1064,37 @@ loses a few more words. The live forecast that prompted this still fits.
 **What is verified.** Nine derivation cases, chip and text measured in Chrome
 with one- and two-digit heights, and renders of the live payload and the alert,
 degraded and empty fixtures. No fixture carries an occasional height.
+
+## 27. Undoing the coupling
+
+§21 published both dashboards or neither, and named the cost: a daily failure stops
+the marine page too. It has now been paid. Three runs, on 17 Dec 2026 at 18:00 UTC
+and 18 Dec at 00:00 and 01:00, rendered the marine page and then threw it away
+because the daily one had no temperature and no hourly forecast. For a page where
+30-minute-old wind is already too old, that is the wrong page to hold back.
+
+§21's reason still stands: a file missing from `out/` is deleted from `gh-pages`,
+and the device gets a 404. What was wrong was the conclusion that the job had to
+fail to avoid that. The previous daily pair is still on `gh-pages`, so the
+workflow now fetches it and puts it back.
+
+**This is not a fallback render.** Nothing is drawn to stand in for the failed
+page. The PNG and manifest are the ones already live, byte for byte, with their
+original `rendered_at`, so the badge gives their true age. Stamping them with a
+new time would be the lie this design exists to prevent.
+
+| What fails | Marine | Daily | Run |
+|---|---|---|---|
+| Nothing | new | new | green |
+| Daily has no data, or its template throws | new | previous, unchanged | red |
+| Marine | not published | not published | red |
+| Daily, and the previous pair cannot be fetched | not published | not published | red |
+| Daily, and the previous PNG does not match its `sha256` | not published | not published | red |
+
+The run goes red after marine is live, on purpose. A green run with a warning
+would let the daily page go stale unnoticed. The coupling is undone in one
+direction only: a marine failure still stops the daily page.
+
+**What is verified.** Every row above, by running the workflow's own step scripts
+against a local copy of `gh-pages`. **Not verified**: the failure path on a real
+GitHub runner. It runs there the next time a daily render fails.
