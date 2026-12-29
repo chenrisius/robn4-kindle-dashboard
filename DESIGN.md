@@ -1205,3 +1205,42 @@ time of each extreme.
 A full page rendered from live data at 16:44 EST looks right. The three fixtures
 render, but none of them has a tide curve, so they do not exercise this. Not yet
 seen on the Kindle.
+
+## 31. The forecast text repeated its own chips, then ran out of room
+
+The 17:02 EST forecast on 29 Dec 2026 ended "Rain likely after midnight,…". What was
+cut was "then chance of rain and snow late". The two lines had been spent on "NW
+winds 5 to 10 kt. Waves 2 to 3 ft.", which the chips beside them already said.
+
+This changes §6, which kept the forecast verbatim and clamped it to two lines. Its
+reason still holds: NWS wording is precise and must not be paraphrased. What is
+shown is still word for word. But the clamp was already dropping words, and it
+dropped whatever came last, which is where the change in the weather usually is.
+
+**Repeats are dropped, but only exact ones.** `dropRepeats` in `derive.js` removes a
+sentence only if the whole of it matches a plain wind or wave pattern and spells the
+very chip on that row. "W winds 10 to 15 kt, becoming NW 5 to 10 kt late" stays,
+because the chip shows only the peak. So does "2 to 4 ft, occasionally to 5 ft" if
+the chip lacks the 5. If nothing would be left, the text stays whole: a blank there
+would read as missing data. The one thing lost is "around", as in "around 2 ft".
+
+**Text still too long gets three lines at 19 px** instead of two at 23 px. The
+template measures this after the fonts load. It compares the height with and without
+the clamp; `scrollHeight` was tried first and flagged forecasts that fitted, because
+the lines are set tighter than the font's own box. Rows went from 70 to 74 px to
+hold the third line. Past three lines it still ends in "…".
+
+**One number is not a range.** "Around 2 ft" arrives as low 2, high 2 and was drawn
+`2–2 ft`. It now reads `2 ft`, and the wind chip follows the same rule.
+
+Measured on 872 forecast periods from 90 NWS Atlantic zones, issued 29 Dec 2026.
+The chips for these were approximated from the text, not taken from the worker:
+
+| periods cut short | New York Harbor (11) | all zones (872) |
+|---|---|---|
+| before | 3 | 314 |
+| smaller text only | 0 | 83 |
+| repeats dropped, then smaller text | 0, all at 23 px | 67 |
+
+Rendered with the live forecast, made-up short and long ones, a long one with an
+alert, and the three fixtures. Not yet seen on the Kindle.
