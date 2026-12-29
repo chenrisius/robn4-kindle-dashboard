@@ -34,6 +34,7 @@ local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
+local sha2 = require("ffi/sha2")
 local _ = require("gettext")
 local Screen = Device.screen
 
@@ -108,6 +109,15 @@ end
 
 local function fileExists(path)
     return path ~= nil and lfs.attributes(path, "mode") == "file"
+end
+
+--- SHA-256 of a file as lowercase hex, or nil if it cannot be read back.
+local function fileSha256(path)
+    local fh = io.open(path, "rb")
+    if not fh then return nil end
+    local data = fh:read("*a")
+    fh:close()
+    return data and sha2.sha256(data)
 end
 
 local function humanAge(seconds)
@@ -483,6 +493,23 @@ function Dashboard:fetch()
         os.remove(tmp)
         return false, _("Downloaded image was too small to be real.")
     end
+    -- HTTP 200 and a plausible size do not make it the picture the manifest
+    -- describes. A damaged file, or the previous render still held by the CDN,
+    -- would otherwise be stored under the NEW manifest and shown as current.
+    -- Hashed from disk, so a bad write counts too. A mismatch keeps the old
+    -- image AND the old manifest, so the badge goes on ageing the old picture
+    -- and the next refresh tries again. There is no way past this check; only a
+    -- manifest that carries no sha256 skips it.
+    if manifest.sha256 then
+        local got = fileSha256(tmp)
+        if got ~= manifest.sha256 then
+            os.remove(tmp)
+            logger.warn("dashboard: image rejected -", self:currentView().id, "- got", size,
+                        "bytes, manifest says", manifest.bytes or "?", "- sha256",
+                        got or "unreadable", "wanted", manifest.sha256)
+            return false, _("Downloaded image did not match its checksum.")
+        end
+    end
 
     -- Rename first: on POSIX that atomically replaces the old image. Only fall
     -- back to remove-then-rename if that fails, so a rename error can't leave
@@ -497,7 +524,8 @@ function Dashboard:fetch()
         end
     end
 
-    logger.info("dashboard: image cached -", self:currentView().id, size, "bytes")
+    logger.info("dashboard: image cached -", self:currentView().id, size, "bytes",
+                manifest.sha256 and "- sha256 ok" or "- no sha256 to check")
     self.settings:saveSetting(self:manifestKey(), manifest)
     self.settings:saveSetting(self:checkedKey(), os.time())
     self.settings:flush()

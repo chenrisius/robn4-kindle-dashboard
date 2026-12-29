@@ -125,6 +125,11 @@ only if the cache is older than `min_interval` (default 600 s). The manifest
 has changed** — so an unchanged dashboard costs almost nothing. Wifi is dropped
 as soon as the transfer resolves, success or failure.
 
+A downloaded image is stored only if it matches the manifest's `sha256`. If it does
+not, the previous image and manifest both stay, the plugin says "Downloaded image
+did not match its checksum", and the next refresh tries again. `crash.log` prints
+`sha256 ok` on `image cached`, or an `image rejected` line. See DESIGN.md §29.
+
 `rendered_at` is the wrong test and is kept only as a fallback for a manifest
 published before `sha256` existed. It moves every 15 minutes whether or not a
 pixel did, and the daily dashboard carries no clock — its view model is a pure
