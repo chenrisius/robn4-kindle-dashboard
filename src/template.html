@@ -46,6 +46,9 @@
   .alert{height:34px;flex:none;background:var(--ink);color:var(--paper);display:none;
          align-items:center;gap:14px;padding:0 14px;margin-bottom:10px}
   .alert.on{display:flex}
+  /* Feed down: outlined, not inverted. "We don't know" must not look like a
+     warning, and must not look like the empty space that means all clear. */
+  .alert.unknown{background:var(--paper);color:var(--ink);border:3px solid var(--ink)}
   .alert .t{font-size:19px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
   .alert .d{font-size:19px;font-family:var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -77,7 +80,7 @@
   .cmeta{font-size:22px;color:var(--ink-2);line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
   .cmeta b{color:var(--ink);font-weight:500}
   .strip{height:62px;flex:none;border-top:2px solid var(--rule);display:flex;align-items:center}
-  .strip > div{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .strip > div{display:flex;align-items:baseline;gap:8px;min-width:0}
   .strip > div + div{border-left:2px solid var(--rule);padding-left:16px;margin-left:8px}
   .strip .v{font-size:27px;white-space:nowrap;font-variant-numeric:tabular-nums}
   .strip .x{font-size:17px;white-space:nowrap;color:var(--ink-2);font-variant-numeric:tabular-nums}
@@ -155,9 +158,8 @@
 
 
   /* ===== FOOTER 32 ===== */
-  .footer{margin-top:auto;height:32px;flex:none;display:flex;justify-content:space-between;align-items:center;white-space:nowrap;
+  .footer{margin-top:auto;height:32px;flex:none;display:flex;justify-content:flex-end;align-items:center;white-space:nowrap;
           font-size:19px;color:var(--ink-2);letter-spacing:.05em;font-variant-numeric:tabular-nums}
-  .fl{display:flex;align-items:center;gap:13px;flex:none}
   .footer > div{flex:none}
 </style>
 </head>
@@ -240,7 +242,7 @@
     </div>
     <div class="tidecurve"><svg id="tidesvg" width="984" height="134" viewBox="0 0 984 134"></svg></div>
     <div class="tidecur">
-      <span class="k">Current</span><span id="curtext"></span><span class="d" id="curdetail"></span>
+      <span class="k">Current pred.</span><span id="curtext"></span><span class="d" id="curdetail"></span>
     </div>
   </div>
 
@@ -252,12 +254,6 @@
   </div>
 
   <div class="footer">
-    <div class="fl">
-      <svg width="30" height="16" viewBox="0 0 30 16"><rect x="1" y="1" width="24" height="14" fill="none" stroke="#3A3A3A" stroke-width="2"/><rect x="3.5" y="3.5" width="15" height="9" fill="#3A3A3A"/><rect x="27" y="5" width="3" height="6" fill="#3A3A3A"/></svg>
-      <span id="batt">72%</span>
-      <svg width="20" height="16" viewBox="0 0 20 16"><path d="M10 14 L10 13" stroke="#3A3A3A" stroke-width="3"/><path d="M6 9 a5.6 5.6 0 0 1 8 0" fill="none" stroke="#3A3A3A" stroke-width="2.4"/><path d="M2.6 5.4 a10.4 10.4 0 0 1 14.8 0" fill="none" stroke="#3A3A3A" stroke-width="2.4"/></svg>
-      <span>wifi off</span>
-    </div>
     <div id="footer"></div>
   </div>
 
@@ -288,7 +284,8 @@ window.__DATA__ = null;
   if (D.alerts) {
     $('alert').classList.add('on');
     set('alertT', D.alerts.headline);
-    set('alertD', D.alerts.count > 1 ? `+${D.alerts.count - 1} more active` : 'active now');
+    set('alertD', D.alerts.detail);
+    if (D.alerts.unknown) $('alert').classList.add('unknown');
   }
 
   /* ---- conditions ---- */
@@ -306,7 +303,8 @@ window.__DATA__ = null;
   $('windmeta').innerHTML = D.wind
     ? `Gust <b>${D.wind.gust} kt</b><br>From <b>${D.wind.cardinal}</b> · ${D.wind.deg}&deg;<br>${D.wind.beaufort}`
     : EM;
-  $('windarrow').setAttribute('transform', `rotate(${D.wind?.arrowDeg ?? 0})`);
+  if (D.wind?.arrowDeg != null) $('windarrow').setAttribute('transform', `rotate(${D.wind.arrowDeg})`);
+  else $('windarrow').style.display = 'none';
 
   const S = D.strip || {};
   // UV and AQI moved in here when the wind forecast took the indices zone.
@@ -315,11 +313,11 @@ window.__DATA__ = null;
     `<div style="flex:${grow}"><span class="k">${k}</span><span class="v">${v ?? EM}</span>` +
     `<span class="x">${x ?? ''}</span></div>`;
   $('strip').innerHTML =
-    cell('Press', S.pressV, S.pressX, 1.05) +
-    cell('Vis',   S.visV,   S.visX,   1.15) +
+    cell('Press', S.pressV, S.pressX, 1.21) +
+    cell('Vis',   S.visV,   S.visX,   1.11) +
     cell('Water', S.waterV, S.waterX, 0.9) +
     cell('UV',    D.uv?.value,  D.uv?.band,  0.72) +
-    cell('AQI',   D.aqi?.value, D.aqi?.band, 1.18);
+    cell('AQI',   D.aqi?.value, D.aqi?.band, 1.06);
 
   /* ---- moon ----
      Terminator is a half-ellipse of semi-minor axis r*|1-2f|; the arc sweep
@@ -444,7 +442,7 @@ window.__DATA__ = null;
   /* ---- wind forecast: 12 two-hour blocks over the next 24 h ---- */
   (function(){
     const F = D.windForecast;
-    set('wfpeak', F?.peak || '');
+    set('wfpeak', F?.available ? [F.source, F.peak].filter(Boolean).join(' · ') : '');
     const grid = $('wfgrid');
     if (!F?.available || !F.blocks) {
       grid.innerHTML = '<div class="wfempty">' + EM + ' wind forecast unavailable</div>';

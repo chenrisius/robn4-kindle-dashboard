@@ -139,9 +139,11 @@ that removes the only signal a frozen upstream would have given, the daily
 dashboard also prints an inverted `FEED 52M OLD` chip whenever the worker says
 its feed is not fresh — the marine dashboard has always had one.
 
-If the image is older than `stale_after` (default 1800 s), a `STALE — 47m old`
-badge is drawn over the footer. The clock in the PNG is from render time, so
-without that badge a stale image could pass as current.
+If the wind observation is older than `stale_after` (default 1800 s), a
+`STALE — wind obs 47m old` badge is drawn over the footer. The marine manifest
+dates the observation in `obs_at`; without that field (the daily dashboard, or an
+older render) the badge ages the render instead and reads `STALE — 47m old`. A
+dashboard left open repaints itself when the badge falls due. See DESIGN.md §24.
 
 ### Checking and debugging
 

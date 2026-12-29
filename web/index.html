@@ -107,12 +107,16 @@ async function load(){
     $('shot').alt = view.alt;
 
     const age = Math.max(0, Math.round(Date.now()/1000 - m.rendered_at));
-    const state = age < 1800 ? 'fresh' : (age < 5400 ? 'aging' : 'stale');
+    // Age of the wind reading, not of the picture, when the manifest has it.
+    const obsAge = m.obs_at ? Math.max(0, Math.round(Date.now()/1000 - m.obs_at)) : null;
+    const worst = Math.max(age, obsAge ?? 0);
+    const state = worst < 1800 ? 'fresh' : (worst < 5400 ? 'aging' : 'stale');
     $('meta').textContent = new Date(m.rendered_at * 1000)
       .toLocaleString([], {weekday:'short', hour:'2-digit', minute:'2-digit'});
 
     $('bar').innerHTML =
       `<span class="pill ${state}"><span class="dot"></span>${ago(age)}</span>` +
+      (obsAge == null ? '' : `<span class="pill">wind obs <b>${ago(obsAge)}</b></span>`) +
       `<span class="pill"><b>${m.summary ?? '—'}</b></span>` +
       `<span class="pill">feed <b>${m.feed_level ?? '—'}</b></span>` +
       `<span class="pill">${Math.round((m.bytes ?? 0)/1024)} KB</span>` +

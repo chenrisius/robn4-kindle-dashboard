@@ -7,8 +7,8 @@ only downloads the image when `rendered_at` has moved, and keeps wifi up for the
 shortest possible time.
 
 Honesty rule: the PNG carries a clock from the moment it was RENDERED, which may
-be well in the past. Whenever the image is older than `stale_after`, a badge is
-drawn over the footer saying so, so a stale dashboard can never pass as current.
+be well in the past. Whenever the wind observation in it (or, failing that, the
+render) is older than `stale_after`, a badge is drawn over the footer saying so.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
@@ -507,11 +507,54 @@ end
 function Dashboard:staleBadge()
     local m = self:cachedManifest()
     if not m or not m.rendered_at then return nil end
+    local limit = self:get("stale_after")
+    -- Age the MEASUREMENT when the manifest dates it. Ageing the render instead
+    -- let wind that was already 20 minutes old at render go another 30 unbadged.
+    if type(m.obs_at) == "number" then
+        local obs_age = os.time() - m.obs_at
+        if obs_age >= limit then
+            return string.format("STALE — wind obs %s old", humanAge(obs_age))
+        end
+    end
     local age = os.time() - m.rendered_at
-    if age < self:get("stale_after") then return nil end
+    if age < limit then return nil end
     -- literal UTF-8 em dash rather than a \u{} escape: that escape is a LuaJIT
     -- extension and would fail under plain Lua 5.1
     return string.format("STALE — %s old", humanAge(age))
+end
+
+function Dashboard:cancelBadgeCheck()
+    if self.badge_task then
+        UIManager:unschedule(self.badge_task)
+        self.badge_task = nil
+    end
+end
+
+--- The badge is decided when the view is painted, so a dashboard left open would
+--  keep saying FRESH forever. Repaint once when it is due to go stale, then once
+--  per `stale_after` so the age printed in the badge keeps moving.
+function Dashboard:scheduleBadgeCheck()
+    self:cancelBadgeCheck()
+    local m = self:cachedManifest()
+    if not m or not m.rendered_at then return end
+    local limit = self:get("stale_after")
+    local since = type(m.obs_at) == "number" and math.min(m.obs_at, m.rendered_at) or m.rendered_at
+    local due = since + limit - os.time()
+    if due <= 0 then due = limit end
+    self.badge_task = function()
+        self.badge_task = nil
+        if self.view then self:render() end
+    end
+    UIManager:scheduleIn(due + 1, self.badge_task)
+end
+
+--- Timers do not run while the Kindle sleeps, so check again on wake.
+function Dashboard:onResume()
+    if self.view and self:staleBadge() ~= self.view.badge_text then self:render() end
+end
+
+function Dashboard:onCloseWidget()
+    self:cancelBadgeCheck()
 end
 
 function Dashboard:render()
@@ -528,9 +571,13 @@ function Dashboard:render()
         badge_text = self:staleBadge(),
         on_refresh = function() self:show(true) end,
         on_switch = (#VIEWS > 1) and function() self:switchView() end or nil,
-        on_closed = function() self.view = nil end,
+        on_closed = function()
+            self.view = nil
+            self:cancelBadgeCheck()
+        end,
     }
     UIManager:show(self.view)
+    self:scheduleBadgeCheck()
 end
 
 --- Show the dashboard. Cached image goes up immediately; the network is only

@@ -976,3 +976,43 @@ And now a probe that answers confidently and wrongly.
 
 Silence, a wrong answer, and a right answer about the wrong thing. The last is
 the worst of the three, because it is the only one that looks like a finding.
+
+---
+
+## 24. Eight ways the marine page could mislead
+
+An audit on 29 Dec 2026 compared the live page with the payload it was drawn
+from. The pipeline was healthy; the page was not always honest.
+
+| What it did | What it does now |
+|---|---|
+| Footer printed `72%` and `wifi off`, left over from the mockup | Removed. A PNG rendered in CI cannot know either |
+| A dead alerts feed drew nothing, the same as no alerts | Outlined `ALERTS UNAVAILABLE` bar |
+| The alert bar showed whichever alert came first | Worst first (warning, watch, advisory; then hazard), the others named |
+| Marine chips used the period's opening wind and waves | They use `wind_peak` and `waves_peak` |
+| No arrow for `rising_rapidly` / `falling_rapidly` | `↑↑` / `↓↓`; an unknown word prints `?` |
+| Wind forecast and tidal current carried no provenance | `Open-Meteo model` and `Current pred.` |
+| No wind direction drew an arrow as if from the north | No arrow |
+| The staleness badge aged the render | It ages the wind observation |
+
+**The rapid-pressure gap had already been found once.** §21 records the worker
+saying `rising_rapidly` and fixes it in the daily dashboard. The marine one had
+its own map, with `?? ''` as the fallback, so it lost the arrow in silence.
+
+**Why the badge was wrong.** §17 says "the moment the clock could be wrong, there
+is a badge saying so". That was true of the picture and not of the wind in it. The
+worker calls an observation fresh up to 20 minutes, and the badge allowed another
+30 after the render, so wind could be about 50 minutes old under a `FRESH` chip.
+The marine manifest now carries `obs_at`, and the plugin badges on that at
+`stale_after`. Without the field it falls back to `rendered_at`, as before.
+
+The badge was also decided only when the view was painted, so a dashboard left
+open never acquired one. The plugin now repaints when the badge falls due, once
+per `stale_after` after that, and on wake if the badge text has changed. That
+costs a full e-ink refresh each time.
+
+**What is verified.** The derivation cases, and the badge logic in the real
+`main.lua` run under a Lua VM (fengari) with KOReader's widgets stubbed and a fake
+clock. **Not verified on hardware**: the timer, `onResume`, and what the extra
+refreshes cost in battery. The badge change does nothing until the plugin folder
+is copied to the Kindle again.
