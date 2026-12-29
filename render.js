@@ -43,7 +43,7 @@ const TARGETS = {
   marine: {
     file: 'dashboard.png',
     template: 'template.html',
-    build: (payload) => derive(payload, new Date()),
+    build: (payload, now) => derive(payload, now),
     vital: (v) => [v.air?.temp, v.wind?.kt, v.tide?.level],
     vitalNote: 'air/wind/tide all empty',
     // When the wind was MEASURED. The device ages its badge from this, because a
@@ -56,7 +56,7 @@ const TARGETS = {
   daily: {
     file: 'daily.png',
     template: 'daily-template.html',
-    build: (payload) => deriveDaily(payload, new Date(),
+    build: (payload, now) => deriveDaily(payload, now,
       JSON.parse(readFileSync(join(SRC, 'daily.config.json'), 'utf8'))),
     vital: (v) => [v.wx?.temp, v.fc?.length ? 'fc' : null],
     vitalNote: 'no temperature and no hourly forecast',
@@ -110,11 +110,23 @@ async function loadPayload() {
   return json;
 }
 
+/* ---------- clock ---------- */
+// A fixture is one saved moment, so it is drawn at that moment. Against today's
+// clock its tides and forecasts are in the past and the page quietly drops them.
+// Only --fixture gets this: a live payload is always judged by the real time, or
+// a dead feed would look fresh.
+function clockFor(payload) {
+  const saved = opt('--fixture', null) ? new Date(payload?.updated ?? NaN) : null;
+  if (!saved || Number.isNaN(saved.getTime())) return new Date();
+  console.log(`clock: ${saved.toISOString()} (saved with the fixture)`);
+  return saved;
+}
+
 /* ---------- render ---------- */
 async function main() {
   const t0 = Date.now();
   const payload = await loadPayload();
-  const view = TARGET.build(payload);
+  const view = TARGET.build(payload, clockFor(payload));
 
   // Sanity: refuse to publish a page whose headline data is all missing.
   const vital = TARGET.vital(view).filter(v => v && v !== '—');
