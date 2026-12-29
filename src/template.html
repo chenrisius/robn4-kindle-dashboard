@@ -76,7 +76,9 @@
      without stealing from the other half. 100F in the harbour is rare, not
      impossible, and it would break the layout on exactly the day you most want
      to read it. Shrinking the numeral instead keeps the divider still. */
-  .bignum.long{font-size:82px}
+  .bignum.long{font-size:78px}
+  .cbox:has(.bignum.long){gap:10px}
+  .cmeta i{font-style:normal;font-size:17px}          /* "so far": small enough to fit beside 104 degrees */
   .unit{font-size:28px;font-weight:400;color:var(--ink-2);margin-left:-4px}
   .cmeta{font-size:22px;color:var(--ink-2);line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
   .cmeta b{color:var(--ink);font-weight:500}
@@ -128,7 +130,8 @@
      bottom border. Digits have no descenders, so the slack comes from there. */
   .alert.on ~ .windfc .wfhr{font-size:17px;line-height:.9}
   .alert.on ~ .windfc .wfkt{font-size:24px;line-height:.9}
-  .alert.on ~ .windfc .wfgu{font-size:17px;line-height:1.15;border-width:2px}
+  .alert.on ~ .windfc .wfgu{font-size:17px;line-height:1;padding-top:3px;border-width:2px}
+  .alert.on ~ .windfc .wfgu.mid{box-shadow:inset 0 0 0 2px var(--ink)}  /* the heavy border, drawn inwards: no height to spare */
 
   /* ===== TIDE 290 ===== */
   .tide{height:290px;flex:none;display:flex;flex-direction:column}
@@ -304,7 +307,7 @@ window.__DATA__ = null;
   if (String(D.air?.temp ?? '').replace(/[^0-9-]/g, '').length >= 3)
     $('temp').classList.add('long');
   $('tempmeta').innerHTML = D.air
-    ? `High <b>${D.air.high}&deg;</b> ${D.air.highTime}<br>Low <b>${D.air.low}&deg;</b> ${D.air.lowTime}<br>Dew ${D.air.dew}&deg; · RH ${D.air.rh}%`
+    ? `High <i>so far</i> <b>${D.air.high}&deg;</b> ${D.air.highTime}<br>Low <i>so far</i> <b>${D.air.low}&deg;</b> ${D.air.lowTime}<br>Dew ${D.air.dew}&deg; · RH ${D.air.rh}%`
     : EM;
   set('windkt', D.wind?.kt);
   $('windmeta').innerHTML = D.wind

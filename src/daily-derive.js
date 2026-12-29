@@ -193,9 +193,9 @@ export function deriveDaily(d, now = new Date(), config = {}) {
       temp: n0(air?.temperature_f),
       cond: firstHour?.short_forecast || EM,
       high: n0(air?.high_f), low: n0(air?.low_f),
-      // The worker's high/low are observed-so-far when partial_day is set, so
-      // the label has to say which it is rather than imply a forecast range.
-      rangeLabel: air?.partial_day ? 'So far' : 'High',
+      // Observed so far today, never a forecast, so the template always says "so
+      // far". partial_day used to decide that, but it was false at 17:32 with the
+      // day still running, and the label then read like a forecast high.
       rh: air?.humidity_pct == null ? EM : `${Math.round(air.humidity_pct)}%`,
       dew: n0(air?.dew_point_f),
       pressure: n2(pr?.inHg), ptrend: trendWord(pr?.trend),
