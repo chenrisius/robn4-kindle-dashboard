@@ -543,21 +543,23 @@ function Dashboard:scheduleBadgeCheck()
     if due <= 0 then due = limit end
     self.badge_task = function()
         self.badge_task = nil
-        if self.view then self:render() end
+        if self.view then self:render("timer") end
     end
     UIManager:scheduleIn(due + 1, self.badge_task)
 end
 
 --- Timers do not run while the Kindle sleeps, so check again on wake.
 function Dashboard:onResume()
-    if self.view and self:staleBadge() ~= self.view.badge_text then self:render() end
+    if self.view and self:staleBadge() ~= self.view.badge_text then self:render("wake") end
 end
 
 function Dashboard:onCloseWidget()
     self:cancelBadgeCheck()
 end
 
-function Dashboard:render()
+--- `why` says what caused the paint (open, refresh, timer or wake). It only goes
+--  to the log, so crash.log can show which path put a badge on screen.
+function Dashboard:render(why)
     if not fileExists(self:imagePath()) then return end
     if self.view then
         UIManager:close(self.view)
@@ -577,6 +579,9 @@ function Dashboard:render()
         end,
     }
     UIManager:show(self.view)
+    if self.view.badge_text then
+        logger.info("dashboard: badge drawn -", self:currentView().id, why, "-", self.view.badge_text)
+    end
     self:scheduleBadgeCheck()
 end
 
@@ -587,7 +592,7 @@ function Dashboard:show(force)
     -- Only paint if nothing is on screen yet. Re-rendering an already-visible
     -- view costs a second full e-ink refresh for no visual change, which is the
     -- difference between a snappy refresh tap and two seconds of flashing.
-    if had_cache and not self.view then self:render() end
+    if had_cache and not self.view then self:render("open") end
 
     local last = self.settings:readSetting(self:checkedKey()) or 0
     local fresh_enough = (os.time() - last) < self:get("min_interval")
@@ -619,7 +624,7 @@ function Dashboard:show(force)
         end
 
         if updated then
-            self:render()   -- the image genuinely changed, so the refresh earns itself
+            self:render("refresh")   -- the image genuinely changed, so the refresh earns itself
         elseif err then
             if had_cache then
                 -- Keep the cached image on screen and just say why it is old.
@@ -635,13 +640,13 @@ function Dashboard:show(force)
                 })
             end
         elseif not had_cache then
-            self:render()
+            self:render("refresh")
         elseif self:staleBadge() ~= badge_before then
             -- No new image, but its age changed: a render just confirmed these
             -- pixels, so a STALE badge has to come off (or go on). Guarded by
             -- the comparison because a repaint costs a full e-ink refresh, and
             -- most skipped downloads change nothing visible at all.
-            self:render()
+            self:render("refresh")
         end
     end)
 

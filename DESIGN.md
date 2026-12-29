@@ -1016,3 +1016,31 @@ costs a full e-ink refresh each time.
 clock. **Not verified on hardware**: the timer, `onResume`, and what the extra
 refreshes cost in battery. The badge change does nothing until the plugin folder
 is copied to the Kindle again.
+
+## 25. The badge, seen by the log
+
+§24 left the badge's timer and wake check unverified on hardware. Both have now
+run on the Paperwhite (KOReader v2026.07.2), once each, on 29 Dec 2026:
+
+| EST | `crash.log` |
+|---|---|
+| 15:18:44 | `new render - marine 2026-12-29T20:15:45.747Z`, wind observed at 15:06:00 |
+| 15:36:01 | `badge drawn - marine timer - STALE — wind obs 30m old` |
+| 15:38:33 | asleep |
+| 15:45:24 | awake |
+| 15:45:25 | `badge drawn - marine wake - STALE — wind obs 39m old` |
+
+The badge was due at 15:36:00 and the timer is set one second late on purpose. The
+device log prints these times an hour ahead, because its clock is on UTC-4; the
+badge compares epoch seconds, so it is not affected.
+
+**The first test proved nothing.** A badge was seen and nearly recorded here as a
+pass. KOReader had run for 98 seconds and the wind badge was not due for another
+19 minutes, so it was almost certainly the older render-age badge, on an image
+cached that morning. The plugin logged fetches but not badges, so the log could
+not have shown which. It now logs each badge it draws with what caused the paint:
+`open`, `refresh`, `timer` or `wake`.
+
+**Still not verified**: what the extra full refreshes cost in battery, the second
+and later timer repaints of a page left open, and a badge that falls due while the
+device is asleep. Here it was already showing when the device went to sleep.
