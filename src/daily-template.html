@@ -262,7 +262,7 @@ window.__DATA__ = null;
   const W = D.wx || {};
   set('tp', W.temp); set('cond', W.cond);
   $('hl').innerHTML =
-    `${W.rangeLabel || 'High'} ${W.high ?? EM}\u00B0 \u00B7 Low ${W.low ?? EM}\u00B0` +
+    `High ${W.high ?? EM}\u00B0 \u00B7 Low ${W.low ?? EM}\u00B0 so far` +
     (W.feed ? `<span class="feedchip">${W.feed}</span>` : '');
   $('mg').innerHTML = [
     ['Humidity', W.rh, W.dew === EM ? '' : `dew point ${W.dew}°`],

@@ -1293,3 +1293,28 @@ byte-identical for all four fixtures. Not yet seen on the Kindle.
 
 Left alone: on an alert day F5-F6 gusts are bold but do not get the heavy border they
 have on other days.
+
+## 34. Four small things that misread
+
+**Strong gusts on an alert day.** §33 left F5-F6 gusts bold but without the heavy border
+they have on other days, because a 4 px border needs height the alert layout does not
+have. The extra 2 px is now drawn inwards. The digits also sat high in the box and
+touched it, so they are centred.
+
+**"High" is only the high so far.** Both pages show the day's observed high and low, and
+"High 45°" reads like a forecast. The Daily page switched to "So far" when the worker set
+`partial_day`, but at 17:32 EST on 29 Dec 2026 that was false with the day still running.
+Neither page depends on it now: both always say "so far". To make room beside a
+three-character temperature (100° and up, -10° and down) the numeral there goes from
+82 to 78 px.
+
+**A forecast with no wind speeds** drew "—–— kt". It now draws one dash: "NW — kt G25", or
+just "—" when there is no direction, speed or gust.
+
+**From 100 kt the wind has no decimal.** "104.3" pushed "F12 hurricane force" 51 px off the
+page. "104" keeps its full size and leaves 33 px.
+
+Twelve Marine and four Daily renders: the four fixtures on both pages, and eight Marine
+ones with made-up values, up to 148.8 kt and from -10° to 104°. The Marine conditions
+text fits on all twelve. The missing wind speeds are made up too; none have been seen in
+the live feed. Not yet seen on the Kindle.

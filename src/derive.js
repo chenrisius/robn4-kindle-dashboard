@@ -189,7 +189,8 @@ export function derive(d, now = new Date()) {
   /* --- wind --- */
   const w = d?.wind;
   out.wind = {
-    kt: n1(w?.speed_kt), gust: n1(w?.gust_kt),
+    // No decimal from 100 kt: it pushed "F12 hurricane force" 51px off the page.
+    kt: w?.speed_kt >= 99.95 ? n0(w.speed_kt) : n1(w?.speed_kt), gust: n1(w?.gust_kt),
     cardinal: w?.direction_cardinal ?? EM, deg: n0(w?.direction_deg),
     // the arrow points DOWNWIND; the label says where it blows FROM
     // No direction means no arrow: defaulting to 0 drew a confident northerly.
@@ -380,12 +381,15 @@ export function derive(d, now = new Date()) {
   const f = d?.forecast;
   // "around 2 ft" reaches us as low 2, high 2. It is one number, not "2–2".
   const span = (lo, hi) => lo != null && lo === hi ? `${hi}` : `${lo ?? EM}–${hi ?? EM}`;
+  const speed = (lo, hi) => lo == null && hi == null ? EM : span(lo, hi);
   const chipWind = (p) => {
     // The PEAK step, not the first. `wind` is only how the period opens: "5 to 10
     // kt, increasing to 10 to 15" used to print a 5–10 chip.
     const w = p?.wind_peak ?? p?.wind;
     if (!w) return EM;
-    const base = `${w.dir ?? ''} ${span(w.kt_low, w.kt_high)} kt`.trim();
+    // "Light and variable" has no numbers and no direction: one dash, not "—–— kt".
+    if (!w.dir && w.kt_low == null && w.kt_high == null && !p.gust_kt) return EM;
+    const base = `${w.dir ?? ''} ${speed(w.kt_low, w.kt_high)} kt`.trim();
     return p.gust_kt ? `${base} G${p.gust_kt}` : base;
   };
   const chipWave = (p) => {
