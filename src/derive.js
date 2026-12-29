@@ -383,11 +383,13 @@ export function derive(d, now = new Date()) {
     return p.gust_kt ? `${base} G${p.gust_kt}` : base;
   };
   const chipWave = (p) => {
-    const s = p?.waves_peak ?? p?.waves;
-    if (!s) return EM;
-    const { ft_low: lo, ft_high: hi } = s;
-    if (hi == null) return EM;
-    return (lo == null || lo === 0) ? `≤${hi} ft` : `${lo}–${hi} ft`;
+    const { ft_low: lo, ft_high: hi } = p?.waves_peak ?? p?.waves ?? {};
+    // "2 to 4 ft, occasionally to 5 ft": the worker keeps the 5 in a field of its
+    // own, so a chip built from the range alone understates the sea.
+    const occ = p?.waves_occasional_ft;
+    const range = hi == null ? null : (lo == null || lo === 0) ? `≤${hi}` : `${lo}–${hi}`;
+    const extra = occ != null && (hi == null || occ > hi) ? `occ ${occ}` : null;
+    return range || extra ? `${[range, extra].filter(Boolean).join(' ')} ft` : EM;
   };
   out.marine = {
     available: ok(f),

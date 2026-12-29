@@ -1044,3 +1044,23 @@ not have shown which. It now logs each badge it draws with what caused the paint
 **Still not verified**: what the extra full refreshes cost in battery, the second
 and later timer repaints of a page left open, and a badge that falls due while the
 device is asleep. Here it was already showing when the device went to sleep.
+
+## 26. The wave the chip left out
+
+On 29 Dec 2026 the marine row read `2–4 ft` beside its own forecast text, "Waves
+2 to 4 ft, occasionally to 5 ft". The worker parses the 5 into a separate field,
+`waves_occasional_ft`, and the chip never read it. §24 had just moved the chip to
+`waves_peak`, which does not help: the peak is the highest *range* in the period,
+and an occasional height is not part of any range.
+
+The chip now reads `2–4 occ 5 ft`. It is not folded into `2–5 ft`, because the
+forecast does not say 5 ft is part of the usual sea. `occ` appears only when it
+is above the top of the range, and stands alone if the forecast gives no range.
+
+**The cost** is width: about 60 px less for the forecast text on a row that has
+it. That text is clamped to two lines, so a forecast already too long for the row
+loses a few more words. The live forecast that prompted this still fits.
+
+**What is verified.** Nine derivation cases, chip and text measured in Chrome
+with one- and two-digit heights, and renders of the live payload and the alert,
+degraded and empty fixtures. No fixture carries an occasional height.
