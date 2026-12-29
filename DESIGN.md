@@ -1136,3 +1136,44 @@ renders of the live payload and the three fixtures. The wind probe gave the same
 **Not fixed.** At 100 kt and over the wind text still runs off the edge, by 51 px at
 F12. "NOW" sits very close to a low-tide label when the low is two to three hours
 away.
+
+## 29. The hash that was carried and never checked
+
+§22 put a `sha256` in the manifest to answer "did the picture change", and the
+plugin used it only for that. It never compared the hash with the file it had just
+downloaded. The guards on a download were HTTP 200 and a size of at least 1024
+bytes.
+
+Anything that passed those was stored under the **new** manifest, so the badge aged
+it as current. The worst case is not a visibly broken image. It is the previous
+picture arriving with the new manifest: Pages sends both files with `max-age=600`,
+so a cache could hold one from each render. Old wind would then show with no badge.
+
+It also stuck. The stored manifest already carried the new hash, so the next refresh
+logged `unchanged, skipped download` and kept the bad file until another render.
+
+The plugin now hashes the `.part` file, read back from disk so that a bad write
+counts too, and compares it before the swap. On a mismatch the old image **and**
+the old manifest stay. Keeping both is the point: the badge goes on ageing the
+picture that is really on screen, and the next refresh downloads again. There is no
+bypass. Only a manifest with no `sha256` at all skips the check. The hash is
+KOReader's own `ffi/sha2`.
+
+**No sign this ever happened.** Both images on the Kindle matched their manifests
+when checked on 29 Dec 2026.
+
+**Verified on hardware**, 29 Dec 2026 (EST), KOReader v2026.07.2:
+
+| | `crash.log` |
+|---|---|
+| 16:32:24 | `image cached - marine 67077 bytes - sha256 ok` |
+| 16:33:01 | `image cached - daily 50164 bytes - sha256 ok` |
+
+Each came within one second of its `new render` line, at the log's one-second
+resolution. Three further refreshes skipped the download as before.
+
+**Verified off the device only**: rejection. The real `main.lua` and the Kindle's
+own `sha2.lua` were run under fengari, with KOReader's other modules stubbed and a
+real render as the image. One changed byte, a short file, the previous picture, a
+wifi login page, a bad write and an unreadable file were all refused. The previous
+plugin, given the first five, stored every one of them with no badge.
