@@ -1244,3 +1244,28 @@ The chips for these were approximated from the text, not taken from the worker:
 
 Rendered with the live forecast, made-up short and long ones, a long one with an
 alert, and the three fixtures. Not yet seen on the Kindle.
+
+## 32. Fixtures expired, so they stopped testing the page
+
+The fixtures were saved on 11 Nov 2026 and drawn against today's clock. By December
+their tides and forecasts were all in the past, so the page dropped them, correctly,
+and no fixture drew a tide curve. The layouts most worth checking, an alert above a
+full page, were being checked with that part of the page blank.
+
+**New data alone was not the fix.** It would have expired the same way within a day.
+`render.js` now draws a fixture at its own `updated` time. Only `--fixture` gets this.
+A live payload is always judged by the real clock, because a page drawn at the time
+its feed died would look fresh. A fixture with no `updated` also uses the real clock.
+
+All four fixtures now come from one live payload saved at 17:32 EST on 29 Dec 2026.
+The alert one also carries a wind shift, an occasional sea and text long enough for
+the small type of §31, and its reading time now agrees with its 73-minute badge. The
+degraded one also loses the wind forecast.
+
+Checked on 29 Dec 2026: all four fixtures, on both pages, were byte-identical with the
+clock set to 15 June 2027. A live render under that same clock was dated June, so it
+did not take the payload's time. A payload with no vital data and a template that
+throws, on either page, still exit 1 and leave the previous image alone.
+
+The new fixtures show two layout faults that are not fixed here: "UV unavailable" runs
+into AQI, and the gust boxes lose their bottom border when an alert is showing.

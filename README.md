@@ -60,9 +60,20 @@ node render.js --fixture fixtures/test-empty.json    --out out/test-empty.png
 
 Every fixture works against `--target daily` too, and should be checked both ways.
 
+A fixture is drawn at the time it was saved (its `updated` field), not today, so its
+tides and forecasts don't expire. Live data always uses the real clock.
+
 - **degraded** — half the upstream sections `available:false`
-- **alert** — active small craft advisory, stale feed, near-gale wind, waning moon
+- **alert** — gale watch and small craft advisory, stale feed, near-gale wind, waning
+  moon, and the longest marine forecast rows
 - **empty** — worker answers but says almost nothing
+
+To start from newer data, save a fresh payload and rebuild the other three from it:
+
+```bash
+node render.js --save-fixture fixtures/live.json
+npm run fixtures
+```
 
 Two guards, both exit non-zero and leave the previous PNG untouched:
 
