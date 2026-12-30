@@ -62,7 +62,7 @@ const TARGETS = {
     vitalNote: 'no temperature and no hourly forecast',
     summary: (v) => `${v.meta.weekday} ${v.wx.temp}F ${v.wx.cond}`,
     line: (v) => `${v.meta.weekday} ${v.meta.dateFull} · day ${v.meta.doy}/${v.meta.daysInYear} · ` +
-                 `week ${v.meta.isoWeek}/${v.meta.weeksInYear} · ${v.wx.temp}°F · ` +
+                 `week ${v.meta.week}/${v.meta.weeksInYear} · ${v.wx.temp}°F · ` +
                  `next: ${v.dates[0].name} ${v.dates[0].date}`,
   },
 };

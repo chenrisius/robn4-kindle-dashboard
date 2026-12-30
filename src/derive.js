@@ -36,20 +36,19 @@ function fromLocal(y, mo, d, h, mi, tz = TZ) {
 
 const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 
-/* Weeks are counted within the calendar year, NOT ISO-8601, and both
- * dashboards import these so they can never disagree about what week it is.
+/* Weeks run Sunday to Saturday, as the Daily calendars draw them, and week 1 is the
+ * one holding 1 January. Both dashboards import these so they can never disagree.
  *
- * This used to be ISO here. ISO is the better standard and the wrong one for a
- * panel that shows a date next to a week number: under ISO, 1 Jan 2027 falls in
- * 2026-W53, so the dashboard would have read "Week 53 ... 52.0 weeks left in
- * 2027" on New Year's Day. Counting from Jan 1 costs a partial week at each end
- * and is monotonic, which is what a year-progress strip needs.
+ * They used to be blocks of seven days from 1 January. In 2026 that made weeks start
+ * on a Thursday, so 29 December read "52 of 53" in the last week on the calendar.
  *
- * The visible effect is that the week number is now sometimes one lower than
- * the ISO one it replaced.
+ * Not ISO-8601: under ISO, 1 Jan 2027 falls in 2026-W53, so New Year's Day would read
+ * "Week 53". The first and last weeks are usually short, so a year has 53 of them, or
+ * 54 when a leap year starts on a Saturday (2028).
  */
-export const weekOfYear  = (dayOfYear) => Math.ceil(dayOfYear / 7);
-export const weeksOfYear = (daysInYear) => Math.ceil(daysInYear / 7);
+const jan1Dow = (y) => new Date(Date.UTC(y, 0, 1)).getUTCDay();          // Sun = 0
+export const weekOfYear  = (y, dayOfYear) => Math.ceil((dayOfYear + jan1Dow(y)) / 7);
+export const weeksOfYear = (y, daysInYear) => Math.ceil((daysInYear + jan1Dow(y)) / 7);
 
 /** Parse the worker's "Nov 11, 6:39 AM" local strings. Year is inferred from `ref`. */
 export function parseLocal(str, ref = new Date(), tz = TZ) {
@@ -154,6 +153,39 @@ export function moonAhead(mo, now = new Date()) {
     .sort((a, b) => a.at - b.at);
 }
 
+/** Today's sun times, for the whole of today. Computed (the NOAA solar equations),
+ *  because in the evening the worker moves on to tomorrow and stops sending today's.
+ *  Seen from Robbins Reef Light, where ROBN4 is. */
+const SITE = { lat: 40.657, lon: -74.065 };
+export function sunToday(now = new Date()) {
+  const p = tzParts(now), R = Math.PI / 180;
+  const noon = Date.UTC(p.y, p.mo - 1, p.d, 12) - SITE.lon * 240e3;      // four minutes a degree
+  /** When the sun's centre is `zenith` degrees from overhead, before or after noon. */
+  const at = (zenith, side) => {
+    let t = noon;
+    for (let i = 0; i < 4; i++) {                        // the sun moves a little by then, so settle on it
+      const T = (t / 864e5 + 2440587.5 - 2451545) / 36525;
+      const L = 280.46646 + T * (36000.76983 + T * 0.0003032);
+      const M = (357.52911 + T * (35999.05029 - 0.0001537 * T)) * R;
+      const e = 0.016708634 - T * 0.000042037;
+      const C = (1.914602 - T * 0.004817) * Math.sin(M) + 0.019993 * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M);
+      const om = (125.04 - 1934.136 * T) * R;
+      const lam = (L + C - 0.00569 - 0.00478 * Math.sin(om)) * R;
+      const eps = (23.439291 - 0.0130042 * T + 0.00256 * Math.cos(om)) * R;
+      const dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+      const y = Math.tan(eps / 2) ** 2, L2 = 2 * L * R;
+      const eot = 4 / R * (y * Math.sin(L2) - 2 * e * Math.sin(M) + 4 * e * y * Math.sin(M) * Math.cos(L2)
+        - y * y / 2 * Math.sin(2 * L2) - 1.25 * e * e * Math.sin(2 * M));        // minutes
+      const ha = Math.acos(Math.cos(zenith * R) / (Math.cos(SITE.lat * R) * Math.cos(dec))
+        - Math.tan(SITE.lat * R) * Math.tan(dec)) / R;
+      t = noon - eot * 6e4 + side * ha * 240e3;
+    }
+    return new Date(Math.round(t / 6e4) * 6e4);
+  };
+  // 90.833 is the top edge of the sun on the horizon, with refraction.
+  return { rise: at(90.833, -1), set: at(90.833, 1), dawn: at(96, -1), civil: at(96, 1), naut: at(102, 1) };
+}
+
 export function derive(d, now = new Date()) {
   const out = {};
   const P = tzParts(now);
@@ -164,7 +196,7 @@ export function derive(d, now = new Date()) {
   const dayOfYear = Math.round((todayUTC - startOfYear) / 864e5) + 1;
   const daysInYear = ((P.y % 4 === 0 && P.y % 100 !== 0) || P.y % 400 === 0) ? 366 : 365;
   const daysLeft = daysInYear - dayOfYear;
-  const weekNo = weekOfYear(dayOfYear);
+  const weekNo = weekOfYear(P.y, dayOfYear);
 
   const fmt = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(now);
   out.meta = {
@@ -172,14 +204,10 @@ export function derive(d, now = new Date()) {
     dateFull: `${P.d} ${fmt({ month: 'long' })} ${P.y}`,
     // carries the full year-progress text, so the 52-week tick strip can be
     // dropped for the wind forecast without losing any actual information
-    metaLine: `Week ${weekNo} · Day ${dayOfYear} · ${daysLeft} days / ` +
+    metaLine: `Week ${weekNo} · Day ${dayOfYear} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} / ` +
               `${(daysLeft / 7).toFixed(1)} weeks left in ${P.y}`,
     clock:    hm(now),
     updated:  `updated ${hm(when(d, 'updated', now) || new Date(d?.updated ?? now))}`
-  };
-  out.year = {
-    label: `${daysLeft} days left · ${Math.round(dayOfYear / daysInYear * 100)}%`,
-    week: Math.min(weekNo, 52), total: 52
   };
 
   /* --- station + feed freshness --- */
@@ -246,26 +274,18 @@ export function derive(d, now = new Date()) {
   };
 
   /* --- sun --- */
-  const s = d?.sun;
-  const sr = parseLocal(s?.sunrise_local, now), ss = parseLocal(s?.sunset_local, now);
-  const civ = parseLocal(s?.civil_twilight_end_local, now);
-  const nau = parseLocal(s?.nautical_twilight_end_local, now);
-  const dayMs = (sr && ss) ? ss - sr : null;
+  const { rise: sr, set: ss, dawn, civil: civ, naut: nau } = sunToday(now);
+  const dayMs = ss - sr;
   out.sun = {
     rise: hm(sr), set: hm(ss), civil: hm(civ), naut: hm(nau),
-    length: dur(dayMs), dark: dayMs != null ? dur(864e5 - dayMs) : EM
+    length: dur(dayMs), dark: dur(864e5 - dayMs)
   };
 
-  /* --- 24 h daylight band ---
-     The worker gives civil dusk but not civil dawn. Twilight is near-symmetric
-     about solar noon, so dawn is mirrored from the dusk interval. */
-  const hRise = hourOf(sr), hSet = hourOf(ss), hCiv = hourOf(civ);
-  const twilightLen = (hCiv != null && hSet != null) ? hCiv - hSet : 0.5;
+  /* --- 24 h daylight band --- */
+  const hRise = hourOf(sr), hSet = hourOf(ss);
   out.band = {
-    dawnCivil: hRise != null ? Math.max(0, hRise - twilightLen) : null,
-    rise: hRise, set: hSet,
-    civilEnd: hCiv,
-    noon: (hRise != null && hSet != null) ? (hRise + hSet) / 2 : null,
+    dawnCivil: hourOf(dawn), rise: hRise, set: hSet, civilEnd: hourOf(civ),
+    noon: (hRise + hSet) / 2,
     now: P.h + P.mi / 60,
     riseLabel: `↑ ${hm(sr)}`, setLabel: `↓ ${hm(ss)}`
   };
@@ -304,22 +324,24 @@ export function derive(d, now = new Date()) {
     if (!inBlock.length) { blocks.push(null); continue; }
     let top = inBlock[0];
     for (const p of inBlock) if (p.kt > top.kt) top = p;
+    const gust = Math.round(Math.max(...inBlock.map(p => p.gust)));
     blocks.push({
       label: hm(new Date(from)).slice(0, 2),
       // always one decimal, so the row reads as an aligned numeric column
       // rather than ragged "9 / 9.1 / 14 / 14.7"
       kt: Math.max(...inBlock.map(p => p.kt)).toFixed(1),
-      gust: Math.round(Math.max(...inBlock.map(p => p.gust))),
+      gust,
       deg: top.deg, card: top.card,
       // Beaufort-aligned shading for the gust chip: F<4, F4, F5, F6, F7+.
       // Same hatch ramp as the moon and the daylight band - more ink, more wind.
+      // Taken from the number printed, or a 16.5 reads "17" in the box for under 17.
       band: (function (g) {
         if (g < 11) return 0;
         if (g < 17) return 1;
         if (g < 22) return 2;
         if (g < 28) return 3;
         return 4;
-      })(Math.max(...inBlock.map(p => p.gust))),
+      })(gust),
     });
   }
 

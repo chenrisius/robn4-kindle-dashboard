@@ -140,7 +140,7 @@
     <div class="meta">
       <div>DAY <b id="doy"></b> OF <span id="diy"></span></div><div class="dot"></div>
       <div>WEEK <b id="wk"></b> OF <span id="wiy"></span></div><div class="dot"></div>
-      <div><b id="left"></b> DAYS LEFT</div>
+      <div><b id="left"></b> <span id="leftunit">DAYS</span> LEFT</div>
     </div>
   </div>
 
@@ -228,8 +228,8 @@ window.__DATA__ = null;
   /* ---- masthead ---- */
   set('wd', M.weekday); set('df', M.dateFull);
   set('doy', M.doy); set('diy', M.daysInYear);
-  set('wk', M.isoWeek); set('wiy', M.weeksInYear);
-  set('left', M.daysLeftYear);
+  set('wk', M.week); set('wiy', M.weeksInYear);
+  set('left', M.daysLeftYear); set('leftunit', M.daysLeftYear === 1 ? 'DAY' : 'DAYS');
 
   /* ---- progress ---- */
   const pbar = (total, now) => {
@@ -243,11 +243,11 @@ window.__DATA__ = null;
     $('wkbar').innerHTML = pbar(7, M.dowIndex);
     $('wkl').innerHTML = left(M.daysLeftWeek, 'day');
   }
-  if (M.isoWeek != null) {
+  if (M.week != null) {
     // Twelve segments, not 53: at 53 the bar stops reading as a bar and starts
     // reading as a hatch. The exact week count lives in the caption.
-    $('yrbar').innerHTML = pbar(12, Math.floor((M.isoWeek - 1) / M.weeksInYear * 12));
-    $('yrl').innerHTML = left(M.weeksLeft, 'week');
+    $('yrbar').innerHTML = pbar(12, Math.floor((M.week - 1) / M.weeksInYear * 12));
+    $('yrl').innerHTML = M.weeksLeft ? left(M.weeksLeft, 'week') : '<b>last</b> week';
   }
 
   /* ---- weather ---- */
@@ -276,7 +276,7 @@ window.__DATA__ = null;
                   `<div class="t">${f.temp}°</div>` +
                   `<div class="p">${f.rain == null ? EM : `${DROP} ${f.rain}%`}</div>` +
                   `<div class="w">${arrow(f.deg)}${f.kt == null ? EM : Math.round(f.kt)}</div>` +
-                  `<div class="g ${gustClass(f.gust)}">${f.gust == null ? '' : Math.round(f.gust)}</div></div>`).join('')
+                  `<div class="g ${gustClass(f.gust)}">${f.gust ?? ''}</div></div>`).join('')
     : '';
   if (!FC.length) $('fcrow').outerHTML = `<div class="fcempty">${EM} hourly forecast unavailable</div>`;
 
