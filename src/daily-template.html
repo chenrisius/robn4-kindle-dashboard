@@ -27,8 +27,6 @@
   .rule-minor{height:2px;background:var(--rule);margin:11px 0;flex:none}
   .label{font-size:21px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
   .k{font-size:18px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
-  .zonehead{display:flex;justify-content:space-between;align-items:baseline;height:28px;flex:none}
-  .zonehead .r{font-size:20px;color:var(--ink-2);letter-spacing:.06em;font-variant-numeric:tabular-nums}
 
   /* ===== MASTHEAD 190 — the date is the nameplate ===== */
   .mast{height:190px;flex:none;display:flex;flex-direction:column;
@@ -40,35 +38,22 @@
   .mast .meta b{color:var(--ink);font-weight:600}
   .dot{width:5px;height:5px;background:var(--rule);border-radius:50%}
 
-  /* ===== BODY 672 — the day on the left, the sky on the right ===== */
-  .body{height:672px;flex:none;display:flex}
-  .colL{flex:0 0 430px;padding-right:34px;display:flex;flex-direction:column}
-  .colR{flex:1;border-left:2px solid var(--rule);padding-left:34px;display:flex;flex-direction:column}
-  .sec+.sec{margin-top:14px;padding-top:12px;border-top:2px solid var(--rule)}
+  /* ===== BODY 440 — the weather on the left, the sky on the right ===== */
+  .body{height:440px;flex:none;display:flex}
+  .wxcol{flex:0 0 590px;padding-right:18px}
+  .skycol{flex:1;border-left:2px solid var(--rule);padding-left:30px}
+  .sec+.sec{margin-top:20px;padding-top:18px;border-top:2px solid var(--rule)}
 
-  /* Today inverts. Spent days drop to --rule, so the month reads as
-     "gone / to come" without needing a second ink. */
-  .cal{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-  .cal th{font-size:18px;font-weight:600;letter-spacing:.1em;color:var(--ink-2);padding-bottom:6px}
-  .cal td{text-align:center;font-size:25px;padding:3px 0;height:40px}
-  .cal td.past{color:var(--rule)}
-  .cal td.today{background:var(--ink);color:var(--paper);font-weight:600}
-
-  /* Progress is segments, never a grey track: elapsed solid, remaining
+  /* ===== BAND 72 — one line each for the week and the year =====
+     Progress is segments, never a grey track: elapsed solid, remaining
      outlined, and the segment in progress hatched. */
+  .band{height:72px;flex:none;display:grid;grid-template-columns:74px 1fr 156px;gap:0 18px;align-items:center}
+  .band .r{font-size:22px;color:var(--ink-2);text-align:right;white-space:nowrap}
+  .band .r b{color:var(--ink);font-weight:600}
   .pbar{display:flex;gap:4px;height:26px;flex:none}
   .pseg{flex:1;border:2px solid var(--ink)}
   .pseg.done{background:var(--ink)}
   .pseg.now{background:repeating-linear-gradient(45deg,#000 0 3px,#fff 3px 7px)}
-  .pmeta{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;
-         font-size:20px;color:var(--ink-2);font-variant-numeric:tabular-nums}
-  .pmeta b{color:var(--ink);font-weight:500}
-  .prow{margin-top:13px}
-
-  .hol{display:flex;align-items:baseline;gap:14px;margin-top:11px}
-  .hol .nm{font-family:var(--serif);font-size:31px;line-height:1.1}
-  .hol .cd{font-size:21px;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
-  .hol2{font-size:21px;color:var(--ink-2);margin-top:5px;font-variant-numeric:tabular-nums}
 
   .wxhead{display:flex;align-items:center;gap:20px}
   .bignum{font-size:130px;font-weight:300;line-height:.8;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
@@ -80,41 +65,64 @@
   .feedchip{display:inline-block;margin-left:12px;padding:0 8px;vertical-align:1px;
             background:var(--ink);color:var(--paper);font-size:16px;font-weight:600;
             letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
-  .mg{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:16px}
-  .mg > div{padding:0 16px;min-width:0}
+  .mg{display:grid;grid-template-columns:152px 124px 162px 1fr;margin-top:22px}
+  .mg > div{padding-left:12px;min-width:0}
   .mg > div:first-child{padding-left:0}
   .mg > div + div{border-left:2px solid var(--rule)}
+  .mg .k{letter-spacing:.08em}
   .mg .v{font-size:30px;margin-top:7px;font-variant-numeric:tabular-nums}
+  .mg .v small{font-size:20px;color:var(--ink-2)}
   .mg .x{font-size:18px;color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-  /* Six 4-hour blocks. Eight 3-hour ones were narrow enough that every
-     condition had to be abbreviated past the point of meaning. */
-  .fcrow{display:flex;gap:4px;margin-top:14px}
-  .fc{flex:1;text-align:center;min-width:0}
-  .fc .h{font-size:19px;color:var(--ink-2);font-variant-numeric:tabular-nums}
-  .fc .t{font-size:28px;margin:4px 0 3px;font-variant-numeric:tabular-nums}
-  .fc .c{font-size:17px;line-height:1.2;color:var(--ink-2);
-         display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* Six 4-hour blocks: temperature, chance of rain, wind, and the gust boxed as
+     on the marine page - thin under 17 kt, thick to 27, solid from 28. */
+  .fchead{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px;font-size:17px;color:var(--ink-2)}
+  .fchead .label{color:var(--ink);font-weight:700}
+  .fchead .gk{border:2px solid var(--ink);padding:0 5px;color:var(--ink)}
+  .fcrow{display:flex;margin-top:10px;font-variant-numeric:tabular-nums}
+  .fc{flex:1;text-align:center;min-width:0;padding:0 5px}
   .fc + .fc{border-left:2px solid var(--rule)}
+  .fc .h{font-size:19px;color:var(--ink-2)}
+  .fc .t{font-size:28px;margin:4px 0 3px}
+  .fc .p{font-size:19px;font-weight:600;margin-bottom:7px}
+  .fc .w{font-size:26px;font-weight:600}
+  .fc .w svg{margin-right:5px;vertical-align:-1px}
+  .fc .g{width:56px;height:29px;margin:5px auto 0;border:2px solid var(--ink);font-size:20px;line-height:25px}
+  .fc .g.mid{box-shadow:inset 0 0 0 2px var(--ink);font-weight:600}
+  .fc .g.hi{background:var(--ink);color:var(--paper);font-weight:600}
+  .fc .g.none{border-color:transparent}
   .fcempty{margin-top:14px;font-family:var(--serif);font-size:23px;color:var(--ink-2)}
 
-  .sunrow{display:flex;margin-top:12px}
-  .sunrow > div{flex:1;min-width:0}
-  .sunrow .v{font-size:28px;margin-top:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .mnrow{display:flex;align-items:center;gap:18px;margin-top:14px}
-  .mnrow .ph{font-family:var(--serif);font-size:24px;line-height:1.2}
-  .mnrow .sub{font-size:19px;color:var(--ink-2);margin-top:4px;font-variant-numeric:tabular-nums}
+  .sky{display:flex;align-items:center;gap:20px;margin-top:16px}
+  .sky svg{flex:none;margin-left:-4px}
+  .sky .ph{font-family:var(--serif);font-size:27px;line-height:1.2}
+  .sky .sub{font-size:19px;color:var(--ink-2);margin-top:7px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sky .sub.big{font-size:22px;margin-top:4px;line-height:1.35}
+  .sky .sub b{color:var(--ink);font-weight:500}
 
-  /* ===== HABITS 368 — ledger line items. The boxes are never ticked by the
-     renderer: it has no idea what you have done. They are printed boxes. ===== */
-  .habits{height:368px;flex:none;display:flex;flex-direction:column}
-  .hlist{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:6px 0}
-  .hrow{display:flex;align-items:center;gap:16px}
-  .hrow .box{width:26px;height:26px;border:3px solid var(--ink);flex:none}
-  .hrow .t{font-size:24px;white-space:nowrap}
-  .hrow .lead{flex:1;border-bottom:2px dotted var(--rule);margin:0 12px;transform:translateY(-4px)}
-  .hrow .when{width:132px;flex:none;text-align:right;font-size:18px;color:var(--ink-2);
-              letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+  /* ===== AHEAD 506 — this month and next, and the dates worth knowing =====
+     Today inverts. Spent days drop to --rule, so the month reads as
+     "gone / to come" without needing a second ink. */
+  .ahead{height:506px;flex:none;display:flex}
+  .mcol{flex:0 0 612px;display:flex;flex-direction:column}
+  .months{flex:1;display:flex;gap:30px;padding-right:26px}
+  .mkey{font-size:18px;color:var(--ink-2);padding-bottom:8px}
+  .mo{flex:1;min-width:0}
+  .mo .mt{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+  .mo .mt span{font-size:20px;color:var(--ink-2);letter-spacing:.06em}
+  .mo table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .mo th{font-size:18px;font-weight:600;color:var(--ink-2);padding-bottom:10px}
+  .mo td{text-align:center;font-size:25px;height:60px;padding:0}
+  .mo td.past{color:var(--rule)}
+  .mo td.today span{display:block;line-height:44px;background:var(--ink);color:var(--paper);font-weight:600}
+  .mo td.hol span{display:inline-block;min-width:40px;line-height:38px;border:2px solid var(--ink);font-weight:600}
+  .datecol{flex:1;min-width:0;border-left:2px solid var(--rule);padding-left:26px;display:flex;flex-direction:column}
+  .datecol .label{height:28px}
+  .dates{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:14px 0 6px}
+  .dr{display:flex;align-items:baseline;gap:8px;font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .dr .d{width:70px;flex:none;font-size:20px;color:var(--ink-2)}
+  .dr .lead{flex:1;border-bottom:2px dotted var(--rule);transform:translateY(-4px)}
+  .dr b{font-weight:600}
 
   /* ===== QUOTE 62 ===== */
   .qblock{height:62px;flex:none;display:flex;flex-direction:column;
@@ -139,43 +147,33 @@
   <div class="rule-major"></div>
 
   <div class="body">
-    <div class="colL">
+    <div class="wxcol">
       <div class="sec">
-        <div class="zonehead"><div class="label" id="monlab"></div><div class="r" id="yrlab"></div></div>
-        <table class="cal" id="cal" style="margin-top:8px"></table>
-      </div>
-      <div class="sec">
-        <div class="zonehead"><div class="label">Week</div><div class="r" id="wkr"></div></div>
-        <div class="prow"><div class="pbar" id="wkbar"></div>
-          <div class="pmeta"><div id="wkl"></div><div>Mon &rarr; Sun</div></div></div>
-        <div class="zonehead" style="margin-top:15px"><div class="label">Year</div><div class="r" id="yrr"></div></div>
-        <div class="prow"><div class="pbar" id="yrbar"></div>
-          <div class="pmeta"><div id="yrl"></div><div id="yrn"></div></div></div>
-      </div>
-      <div class="sec">
-        <div class="k">Next federal holiday</div>
-        <div class="hol"><div class="nm" id="holn"></div><div class="cd" id="holc"></div></div>
-        <div class="hol2" id="hold"></div>
-      </div>
-    </div>
-
-    <div class="colR">
-      <div class="sec" style="margin-top:0;padding-top:0;border:0">
         <div class="wxhead">
           <div><span class="bignum" id="tp"></span><span class="unit">&deg;F</span></div>
           <div class="wxcond"><div id="cond"></div><div class="hl" id="hl"></div></div>
         </div>
         <div class="mg" id="mg"></div>
+        <div class="fchead"><div class="label">Forecast</div><div>wind, <span class="gk">gust</span> kt &middot; 4-hour peaks</div></div>
         <div class="fcrow" id="fcrow"></div>
       </div>
+    </div>
+    <div class="skycol">
       <div class="sec">
         <div class="label">Sun</div>
-        <div class="sunrow" id="sun"></div>
+        <div class="sky">
+          <svg width="104" height="104" viewBox="-42 -42 84 84" id="sunsvg"></svg>
+          <div>
+            <div class="ph" id="sday"></div>
+            <div class="sub big" id="srise"></div>
+            <div class="sub big" id="sset"></div>
+          </div>
+        </div>
       </div>
       <div class="sec">
         <div class="label">Moon</div>
-        <div class="mnrow">
-          <svg id="moonsvg" width="76" height="76" viewBox="-42 -42 84 84" style="flex:none"></svg>
+        <div class="sky">
+          <svg id="moonsvg" width="104" height="104" viewBox="-42 -42 84 84"></svg>
           <div>
             <div class="ph" id="mlab"></div>
             <div class="sub" id="mill"></div>
@@ -188,9 +186,22 @@
 
   <div class="rule-minor"></div>
 
-  <div class="habits">
-    <div class="zonehead"><div class="label">Daily practice</div><div class="r" id="hcount"></div></div>
-    <div class="hlist" id="hlist"></div>
+  <div class="band">
+    <div class="label">Week</div><div class="pbar" id="wkbar"></div><div class="r" id="wkl"></div>
+    <div class="label">Year</div><div class="pbar" id="yrbar"></div><div class="r" id="yrl"></div>
+  </div>
+
+  <div class="rule-minor"></div>
+
+  <div class="ahead">
+    <div class="mcol">
+      <div class="months" id="months"></div>
+      <div class="mkey">boxed = federal holiday</div>
+    </div>
+    <div class="datecol">
+      <div class="label">Dates ahead</div>
+      <div class="dates" id="dates"></div>
+    </div>
   </div>
 
   <div class="rule-minor"></div>
@@ -220,17 +231,6 @@ window.__DATA__ = null;
   set('wk', M.isoWeek); set('wiy', M.weeksInYear);
   set('left', M.daysLeftYear);
 
-  /* ---- month grid ---- */
-  set('monlab', M.month); set('yrlab', M.year);
-  const DOW = ['M','T','W','T','F','S','S'];
-  $('cal').innerHTML =
-    '<thead><tr>' + DOW.map(d => `<th>${d}</th>`).join('') + '</tr></thead><tbody>' +
-    (D.cal || []).map(w => '<tr>' + w.map(d => {
-      if (!d) return '<td></td>';
-      const cls = d === M.todayDate ? 'today' : d < M.todayDate ? 'past' : '';
-      return `<td class="${cls}">${d}</td>`;
-    }).join('') + '</tr>').join('') + '</tbody>';
-
   /* ---- progress ---- */
   const pbar = (total, now) => {
     let h = '';
@@ -238,25 +238,17 @@ window.__DATA__ = null;
       h += `<div class="pseg ${i < now ? 'done' : i === now ? 'now' : ''}"></div>`;
     return h;
   };
+  const left = (n, unit) => `<b>${n}</b> ${unit}${n === 1 ? '' : 's'} left`;
   if (M.dowIndex != null) {
     $('wkbar').innerHTML = pbar(7, M.dowIndex);
-    set('wkr', `day ${M.dowIndex + 1} of 7`);
-    $('wkl').innerHTML = `<b>${M.daysLeftWeek}</b> days remain`;
+    $('wkl').innerHTML = left(M.daysLeftWeek, 'day');
   }
   if (M.isoWeek != null) {
     // Twelve segments, not 53: at 53 the bar stops reading as a bar and starts
     // reading as a hatch. The exact week count lives in the caption.
     $('yrbar').innerHTML = pbar(12, Math.floor((M.isoWeek - 1) / M.weeksInYear * 12));
-    set('yrr', `${M.weeksLeft} to go`);
-    $('yrl').innerHTML = `<b>${M.weeksLeft}</b> weeks remain`;
-    set('yrn', `${M.pctYear}% elapsed`);
+    $('yrl').innerHTML = left(M.weeksLeft, 'week');
   }
-
-  /* ---- holiday ---- */
-  const H = D.holiday;
-  set('holn', H && H.name);
-  set('holc', H && H.away);
-  set('hold', H ? (H.shifted ? `${H.date} · ${H.shifted}` : H.date) : null);
 
   /* ---- weather ---- */
   const W = D.wx || {};
@@ -265,29 +257,38 @@ window.__DATA__ = null;
     `High ${W.high ?? EM}\u00B0 \u00B7 Low ${W.low ?? EM}\u00B0 so far` +
     (W.feed ? `<span class="feedchip">${W.feed}</span>` : '');
   $('mg').innerHTML = [
-    ['Humidity', W.rh, W.dew === EM ? '' : `dew point ${W.dew}°`],
+    ['Wind', W.wind === EM ? EM : `${W.wind}<small> kt</small>`, [W.from, W.gust && `gust ${W.gust}`].filter(Boolean).join(' · ')],
+    ['Humidity', W.rh, W.dew === EM ? '' : `dew ${W.dew}°`],
     ['Pressure', W.pressure, W.ptrend === EM ? 'inHg' : `inHg · ${W.ptrend}`],
     ['Air', W.aqi, W.aqiBand]
   ].map(([k, v, x]) =>
     `<div><div class="k">${k}</div><div class="v">${v ?? EM}</div><div class="x">${x || ''}</div></div>`
   ).join('');
 
-  // Wider blocks mean less butchering: only the longest NWS phrasings shrink.
-  const short = (s) => String(s).replace(/^Slight Chance /, 'Chance ')
-                                .replace(/Rain Showers/, 'Showers')
-                                .replace(/Thunderstorms/, 'Tstorms');
+  // The arrow points downwind, as on Marine.
+  const arrow = (deg) => deg == null ? '' :
+    `<svg width="20" height="20" viewBox="-10 -10 20 20"><path transform="rotate(${deg + 180})" d="M0 -9 L6 7 L0 3 L-6 7 Z"/></svg>`;
+  const DROP = '<svg width="13" height="17" viewBox="0 0 13 17"><path d="M6.5 0C8 4 13 7.5 13 11a6.5 6 0 0 1-13 0C0 7.5 5 4 6.5 0Z"/></svg>';
+  const gustClass = (g) => g == null ? 'none' : g >= 28 ? 'hi' : g >= 17 ? 'mid' : '';
   const FC = D.fc || [];
   $('fcrow').innerHTML = FC.length
     ? FC.map(f => `<div class="fc"><div class="h">${f.t}</div>` +
                   `<div class="t">${f.temp}°</div>` +
-                  `<div class="c">${short(f.cond)}</div></div>`).join('')
+                  `<div class="p">${f.rain == null ? EM : `${DROP} ${f.rain}%`}</div>` +
+                  `<div class="w">${arrow(f.deg)}${f.kt == null ? EM : Math.round(f.kt)}</div>` +
+                  `<div class="g ${gustClass(f.gust)}">${f.gust == null ? '' : Math.round(f.gust)}</div></div>`).join('')
     : '';
   if (!FC.length) $('fcrow').outerHTML = `<div class="fcempty">${EM} hourly forecast unavailable</div>`;
 
   /* ---- sun ---- */
   const U = D.sun || {};
-  $('sun').innerHTML = [['Rise', U.rise], ['Set', U.set], ['Daylight', U.daylight]]
-    .map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v ?? EM}</div></div>`).join('');
+  $('sunsvg').innerHTML = '<circle r="20" fill="#fff" stroke="#000" stroke-width="3"/>' +
+    Array.from({ length: 12 }, (_, i) =>
+      `<line y1="-27" y2="${i % 2 ? -33 : -39}" stroke="#000" stroke-width="3.5" stroke-linecap="round" transform="rotate(${i * 30})"/>`).join('');
+  const has = (v) => v != null && v !== EM;
+  set('sday', has(U.daylight) ? `${U.daylight} daylight` : null);
+  $('srise').innerHTML = `Rise <b>${U.rise ?? EM}</b>`;
+  $('sset').innerHTML = `Set <b>${U.set ?? EM}</b>`;
 
   /* ---- moon ---- */
   function drawMoon(svg, r, f, waxing) {
@@ -304,15 +305,26 @@ window.__DATA__ = null;
   if (MO.illum != null) drawMoon($('moonsvg'), 37, MO.illum / 100, MO.waxing);
   set('mlab', MO.label);
   set('mill', MO.illum == null ? null : `${MO.illum}% illuminated`);
-  set('mnext', (MO.nextFull || MO.nextNew)
-    ? `Next full ${MO.nextFull} · new ${MO.nextNew}` : null);
+  const next = MO.ahead || [];
+  $('mnext').innerHTML = next.length
+    ? next.map((m, i) => `${i ? 'then' : 'Next'} ${m.name} moon ${m.date}`).join('<br>')
+    : EM;
 
-  /* ---- habits ---- */
-  const HB = D.habits || [];
-  set('hcount', `${HB.length} items`);
-  $('hlist').innerHTML = HB.map(([label, when]) =>
-    `<div class="hrow"><div class="box"></div><div class="t">${label}</div>` +
-    `<div class="lead"></div><div class="when">${when || ''}</div></div>`).join('');
+  /* ---- ahead ---- */
+  const DOW = ['S','M','T','W','T','F','S'];
+  const dayClass = (m, k, d) => !d ? ''
+    : k === 0 && d === M.todayDate ? 'today'
+    : k === 0 && d < M.todayDate ? 'past'
+    : m.holidays.includes(d) ? 'hol' : '';
+  $('months').innerHTML = (D.months || []).map((m, k) =>
+    `<div class="mo"><div class="mt"><div class="label">${m.name}</div><span>${m.year}</span></div>` +
+    '<table><tr>' + DOW.map(d => `<th>${d}</th>`).join('') + '</tr>' +
+    m.grid.map(w => '<tr>' + w.map(d =>
+      `<td class="${dayClass(m, k, d)}"><span>${d || ''}</span></td>`).join('') + '</tr>').join('') +
+    '</table></div>').join('');
+  $('dates').innerHTML = (D.dates || []).map(e =>
+    `<div class="dr"><div class="d">${e.date}</div><div>${e.name}</div><div class="lead"></div>` +
+    `<div>${e.days ? `<b>${e.days}</b>d` : '<b>today</b>'}</div></div>`).join('');
 
   /* ---- quote ---- */
   const Q = D.quote;

@@ -1318,3 +1318,38 @@ Twelve Marine and four Daily renders: the four fixtures on both pages, and eight
 ones with made-up values, up to 148.8 kt and from -10° to 104°. The Marine conditions
 text fits on all twelve. The missing wind speeds are made up too; none have been seen in
 the live feed. Not yet seen on the Kindle.
+
+## 35. The Daily page, rearranged
+
+The habit list is gone: it is tracked elsewhere, and §21's printed boxes could never know
+what had been done. The page now runs weather on the left, sun and moon on the right, one
+full-width band for the week and the year, then this month and next beside a list of the
+next eight dates. The federal holiday box went too, because the list says the same thing.
+
+**Weeks start on Sunday**, in both calendars and in the week bar. §21 had them on Monday.
+
+**Whichever moon is next comes first.** Both pages put the full moon first even when the
+new one was sooner: on 29 Dec 2026 that meant 22 January ahead of 7 January. `moonAhead`
+in `derive.js` sorts them, and both pages use it.
+
+**Dates ahead** holds federal holidays on the day they are observed, both daylight saving
+changes, the next full and new moon, and the next solstice or equinox, never more than
+one. Only the moon needs the feed, so without it the list is still full. Some names are
+short because a name has about 195 px: "DST begins", "MLK Jr. Day", "July 4th".
+
+**Solstices and equinoxes are computed**, from the formula in Meeus, so there is no table
+to run out. The moment matters and not only the day: the 2027 winter solstice is 02:42 UTC
+on 22 December, which is the 21st in New York. All 52 from 2026 to 2038 are within 1.5
+minutes of the US Naval Observatory's times, and none falls on the wrong New York date.
+
+**Wind.** The first box is the ROBN4 observation. The forecast wind and gusts are the
+over-water model the marine page uses, so the two pages cannot disagree. Wind, gust and
+rain are the highest of the hours each 4-hour block covers; temperature is for the hour
+named. Gusts are boxed as on the marine page: thin under 17 kt, thick to 27, solid from
+28. The sky wording made room for them, so only the current hour has words now. The page
+does not say how old the wind reading is, only when the whole feed is late or stale.
+
+Checked on every day from 29 Dec 2026 to the end of 2037: 4,021 days, with every clock
+change right and the correct solstice or equinox always listed. 82 of those pages were
+measured in Chrome with storm-force values and nothing overflowed. An empty payload and a
+page that throws are both still refused. Not yet seen on the Kindle.

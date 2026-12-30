@@ -8,7 +8,7 @@ Renders 1072 × 1448 grayscale PNGs for a jailbroken Kindle Paperwhite 10
 | Target | Output | What it is |
 |---|---|---|
 | `marine` (default) | `dashboard.png` | New York Harbour: conditions, wind, tide, marine forecast |
-| `daily` | `daily.png` | the day: date, calendar, year progress, weather, holiday, habits |
+| `daily` | `daily.png` | the day: date, weather and wind, sun and moon, week and year progress, two months, dates ahead |
 
 ```bash
 npm install
@@ -32,7 +32,7 @@ src/derive.js            worker JSON -> marine view model (arithmetic + degradat
 src/daily-derive.js      the same payload + the calendar -> daily view model
 src/template.html        the marine design; reads window.__DATA__, renders itself
 src/daily-template.html  the daily design, same vocabulary
-src/daily.config.json    habits and quotes — content, edit freely
+src/daily.config.json    quotes — content, edit freely
 src/fonts/               self-hosted Inter + Literata woff2
 web/index.html           the public viewer; tabs between the two
 fixtures/                live.json plus synthetic failure states
