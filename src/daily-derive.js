@@ -12,7 +12,7 @@
  * are UTC, so between 00:00 and 05:00 UTC a naive `new Date().getDay()` is a
  * day ahead of the Kindle holding the thing.
  */
-import { TZ, moonAhead, parseLocal, shortBand, tzParts, weekOfYear, weeksOfYear } from './derive.js';
+import { TZ, moonAhead, shortBand, sunToday, tzParts, weekOfYear, weeksOfYear } from './derive.js';
 
 const EM = '—';
 const n0 = (v) => (v == null || !isFinite(v)) ? EM : String(Math.round(v));
@@ -197,7 +197,8 @@ function windOver(wf, iso) {
     return t >= t0 && t < t0 + 4 * 36e5;
   });
   const kt = peak(hrs, 'wind_kt'), gust = peak(hrs, 'gust_kt');
-  return { kt, gust: gust == null || kt == null ? null : Math.max(gust, kt),
+  // Rounded here, so the box is chosen from the number it prints.
+  return { kt, gust: gust == null || kt == null ? null : Math.round(Math.max(gust, kt)),
            deg: hrs.find(p => p.wind_kt === kt)?.dir_deg ?? null };
 }
 
@@ -228,31 +229,24 @@ export function deriveDaily(d, now = new Date(), config = {}) {
 
   const doy = Math.round((today - utc(p.y, 1, 1)) / 864e5) + 1;
   const diy = daysInYear(p.y);
-  const week = weekOfYear(doy);
-  const wiy = weeksOfYear(diy);
+  const week = weekOfYear(p.y, doy);
+  const wiy = weeksOfYear(p.y, diy);
   const dowIndex = dayOf(today);                       // Sun = 0
 
-  const air = d?.air, pr = d?.pressure, aq = d?.aqi, sun = d?.sun, moon = d?.moon;
+  const air = d?.air, pr = d?.pressure, aq = d?.aqi, moon = d?.moon;
   const fs = d?.feed_status;
   const firstHour = (ok(d?.hourly) && d.hourly.periods?.[0]) || null;
 
-  const hhmm = (s) => {
-    const dt = parseLocal(s, now, TZ);
-    if (!dt) return EM;
+  const hhmm = (dt) => {
     const q = tzParts(dt, TZ);
     const h12 = q.h % 12 === 0 ? 12 : q.h % 12;
     return `${h12}:${String(q.mi).padStart(2, '0')} ${q.h < 12 ? 'AM' : 'PM'}`;
   };
 
-  // Daylight from the two timestamps rather than a worker field, so it stays
-  // right if either one is missing (then it is simply EM).
-  const srD = parseLocal(sun?.sunrise_local, now, TZ);
-  const ssD = parseLocal(sun?.sunset_local, now, TZ);
-  let daylight = EM;
-  if (srD && ssD && ssD > srD) {
-    const mins = Math.round((ssD - srD) / 60000);
-    daylight = `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
-  }
+  // Today's, all day: computed, so it needs no feed (see sunToday).
+  const sun = sunToday(now);
+  const mins = Math.round((sun.set - sun.rise) / 60000);
+  const daylight = `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
 
   const quotes = config.quotes || [];
   // Deterministic, not random: the same day renders the same quote every 15
@@ -268,7 +262,7 @@ export function deriveDaily(d, now = new Date(), config = {}) {
       todayDate: p.d,
       doy, daysInYear: diy, daysLeftYear: diy - doy,
       pctYear: Math.round(doy / diy * 100),
-      isoWeek: week, weeksInYear: wiy, weeksLeft: Math.max(wiy - week, 0),
+      week, weeksInYear: wiy, weeksLeft: wiy - week,
       dowIndex, daysLeftWeek: 6 - dowIndex,
     },
     months: [0, 1].map(n => {
@@ -305,7 +299,7 @@ export function deriveDaily(d, now = new Date(), config = {}) {
         : null,
     },
     fc: forecastBlocks(d?.hourly, d?.wind_forecast),
-    sun: { rise: hhmm(sun?.sunrise_local), set: hhmm(sun?.sunset_local), daylight },
+    sun: { rise: hhmm(sun.rise), set: hhmm(sun.set), daylight },
     moon: {
       label: moon?.label || EM,
       illum: moon?.illumination_pct == null ? null : Math.round(moon.illumination_pct),

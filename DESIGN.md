@@ -1353,3 +1353,28 @@ Checked on every day from 29 Dec 2026 to the end of 2037: 4,021 days, with every
 change right and the correct solstice or equinox always listed. 82 of those pages were
 measured in Chrome with storm-force values and nothing overflowed. An empty payload and a
 page that throws are both still refused. Not yet seen on the Kindle.
+
+## 36. Weeks, sun times and gust boxes that disagreed with the page
+
+**Week numbers follow the calendar.** §21 counted blocks of seven days from 1 January. In
+2026 that made weeks run Thursday to Wednesday, so 29 December read "52 of 53" in the last
+week on the calendar, and §35 moved the calendars to Sunday without moving the count. Weeks
+now run Sunday to Saturday and week 1 holds 1 January. It is still not ISO, for §21's
+reason. The first and last weeks are usually short, so a year has 53, or 54 in 2028. In the
+last one the year bar says "last week". Right on both pages for all 4,383 days from 2026 to
+2037.
+
+**Sun times are today's until midnight.** In the evening the feed moves on to the next day:
+at 19:05 on 29 December every sun time in it was for the 30th, under a page dated the 29th.
+Labelling them "tomorrow" was drafted and dropped, because the page is about today. The
+feed no longer has today's by then, so `sunToday` computes them for Robbins Reef Light from
+the NOAA solar equations, all day, so nothing shifts in the evening. Of 120 rise, set and
+civil twilight times over 30 dates, 116 match the US Naval Observatory to the minute and 4
+are a minute out. Nautical twilight was not in that data, so it is unchecked. The sun no longer
+depends on the feed, so it still shows when the feed's sun section is missing.
+
+**The gust box follows the number printed in it.** The box was chosen from the exact gust
+and the number was rounded, so 16.5 kt read "17" in the thin box meant for under 17. Now
+16.5 counts as 17 and 27.5 as 28, on both pages.
+
+"1 days left" on 30 December is now "1 day left". Not yet seen on the Kindle.

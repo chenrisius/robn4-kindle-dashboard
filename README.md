@@ -45,8 +45,8 @@ browser (it renders an all-`—` page with no data injected). `render.js` only
 substitutes the `window.__DATA__ = null;` line.
 
 **Week numbers come from `weekOfYear` in `derive.js`, which both dashboards
-import.** They are counted from 1 January, not ISO-8601 — see DESIGN.md §21 for
-why, and do not reintroduce a second local copy, or the two dashboards will
+import.** Weeks run Sunday to Saturday and week 1 holds 1 January; not ISO-8601 — see
+DESIGN.md §21 and §36 for why. Do not reintroduce a second local copy, or the two dashboards will
 start disagreeing about what week it is.
 
 ## Testing failure states
